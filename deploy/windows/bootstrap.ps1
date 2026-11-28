@@ -67,6 +67,9 @@ if ($ProbeFixture) {
     $facts = [ordered]@{
         schema_version = 1; context = 'host'; os = 'Windows'; architecture = $env:PROCESSOR_ARCHITECTURE
         cpu_count = [int]$env:NUMBER_OF_PROCESSORS; ram_bytes = $systemInfo.TotalPhysicalMemory
+        docker_cli_available = [bool](Get-Command docker -ErrorAction SilentlyContinue)
+        winget_available = [bool](Get-Command winget.exe -ErrorAction SilentlyContinue)
+        docker_os_type = $(if ($dockerInfo) { $dockerInfo.OSType } else { $null })
         docker_linux = [bool]($dockerInfo -and $dockerInfo.OSType -eq 'linux')
         docker_wsl2 = [bool]($dockerInfo -and $dockerInfo.KernelVersion -match '(?i)wsl2')
         wsl_available = [bool]$wslRaw; nvidia_visible = [bool]$gpuRaw
@@ -76,14 +79,72 @@ if ($ProbeFixture) {
     }
 }
 $recommendations = @()
+$remedies = @()
+$dockerGuide = 'https://docs.docker.com/desktop/setup/install/windows-install/'
 if (-not $facts.docker_linux) {
     $recommendations += 'Install/start Docker Desktop manually and select Linux containers. Rerun setup.cmd after installation/reboot. https://docs.docker.com/desktop/setup/install/windows-install/'
+    if (-not $facts.docker_cli_available) {
+        $psCommands = @("Start-Process '$dockerGuide'")
+        $bashCommands = @("explorer.exe '$dockerGuide'")
+        $notes = 'WinGet is unavailable. Open the official installer page; alternatively restore App Installer/WinGet and rerun doctor. Reopen the terminal after installation; accept any installer/UAC prompts yourself.'
+        if ($facts.winget_available) {
+            $psCommands = @('winget.exe install --exact --id Docker.DockerDesktop --source winget --interactive')
+            $bashCommands = $psCommands
+            $notes = 'Review and accept installer/UAC prompts yourself. Reopen the terminal after installation, start Docker Desktop, select Linux containers and enable Settings > General > Use the WSL 2 based engine.'
+        }
+        $remedies += [ordered]@{
+            code = 'docker_missing'; summary = 'Docker CLI was not found in PATH.'
+            powershell = $psCommands; git_bash = $bashCommands
+            requires_admin = $false; notes = $notes; documentation = $dockerGuide
+        }
+    } elseif ($facts.docker_os_type -eq 'windows') {
+        $remedies += [ordered]@{
+            code = 'docker_windows_mode'; summary = 'Docker is running Windows containers.'
+            powershell = @('docker.exe info --format ''{{.OSType}}''')
+            git_bash = @('docker.exe info --format ''{{.OSType}}''')
+            requires_admin = $false
+            notes = 'In the Docker Desktop tray menu select Switch to Linux containers. Then enable Settings > General > Use the WSL 2 based engine; rerun doctor.'
+            documentation = $dockerGuide
+        }
+    } else {
+        $remedies += [ordered]@{
+            code = 'docker_unavailable'; summary = 'Docker CLI exists, but a Linux daemon did not respond.'
+            powershell = @('docker.exe desktop start', 'docker.exe info')
+            git_bash = @('docker.exe desktop start', 'docker.exe info')
+            requires_admin = $false
+            notes = 'Wait for Docker Desktop to start. If the desktop subcommand is unavailable, open Docker Desktop from the Start menu. Select Linux containers and the WSL 2 engine. For a remote/custom Docker context, select your local Desktop context explicitly. Do not reinstall solely because the daemon is stopped.'
+            documentation = $dockerGuide
+        }
+    }
 }
 if (-not $Cpu -and (-not $facts.wsl_available -or -not $facts.docker_wsl2)) {
     $recommendations += 'Enable/update WSL 2 and select the Docker Desktop WSL 2 backend, then restart and rerun setup.cmd. https://docs.docker.com/desktop/features/gpu/'
+    $wslCommands = @('wsl.exe --update', 'wsl.exe --set-default-version 2')
+    $code = 'wsl_backend_required'
+    $notes = 'Run the commands in a terminal opened as administrator. In Docker Desktop enable Settings > General > Use the WSL 2 based engine and Linux containers. These commands alone do not switch the Docker backend. Restart Windows if requested, then rerun doctor.'
+    if (-not $facts.wsl_available) {
+        $code = 'wsl_missing'
+        $wslCommands = @('wsl.exe --install --no-distribution')
+        $notes = 'Open PowerShell or Git Bash as administrator and run the command. Restart Windows if requested. Then run wsl.exe --update and wsl.exe --set-default-version 2; enable the Docker Desktop WSL 2 engine. If installation reports disabled virtualization, enable it in firmware following the official guide. Rerun doctor.'
+    }
+    $remedies += [ordered]@{
+        code = $code; summary = 'The required Docker WSL 2 environment was not observed.'
+        powershell = $wslCommands; git_bash = $wslCommands
+        requires_admin = $true; notes = $notes
+        documentation = 'https://learn.microsoft.com/en-us/windows/wsl/install'
+    }
 }
 if (-not $Cpu -and -not $facts.nvidia_visible) {
     $recommendations += 'Check the NVIDIA Windows driver and nvidia-smi on this host. Do not install a Linux display driver inside WSL. Use setup.cmd -Cpu for CPU/synthetic setup.'
+    $driverGuide = 'https://www.nvidia.com/en-us/drivers/'
+    $remedies += [ordered]@{
+        code = 'nvidia_unavailable'; summary = 'NVIDIA telemetry was not available; this does not identify the cause.'
+        powershell = @('nvidia-smi.exe', "Start-Process '$driverGuide'")
+        git_bash = @('nvidia-smi.exe', "explorer.exe '$driverGuide'")
+        requires_admin = $false
+        notes = 'Check the Windows GPU/driver and PATH. Select the correct Windows driver on the official page if needed; accept its UAC prompt yourself. Do not install a Linux display driver inside WSL. GPU execution remains unverified.'
+        documentation = 'https://docs.docker.com/desktop/features/gpu/'
+    }
 }
 $ready = $recommendations.Count -eq 0
 $report = [ordered]@{
@@ -91,11 +152,25 @@ $report = [ordered]@{
     status = $(if ($ready) { 'host_prerequisites_observed' } else { 'needs_prerequisites' })
     observations = $facts; container_gpu = 'unverified'; real_gpu_verified = $false
     recommendations = @($recommendations)
+    remedies = @($remedies)
+    rerun = @{ powershell = '.\setup.cmd -Doctor'; git_bash = './setup.sh -Doctor' }
 }
-if ($Json -or $Doctor) { $report | ConvertTo-Json -Depth 5 -Compress }
+if ($Json) { $report | ConvertTo-Json -Depth 6 -Compress }
 else {
     Write-Host 'Variko KataGo Node host bootstrap. No system software is installed automatically.'
-    $recommendations | ForEach-Object { Write-Host $_ }
+    Write-Host "Status: $($report.status)"
+    foreach ($remedy in $remedies) {
+        Write-Host "[$($remedy.code)] $($remedy.summary)"
+        if ($remedy.requires_admin) { Write-Host 'Open the chosen terminal as administrator first.' }
+        Write-Host 'PowerShell:'
+        $remedy.powershell | ForEach-Object { Write-Host "  $_" }
+        Write-Host 'Git Bash:'
+        $remedy.git_bash | ForEach-Object { Write-Host "  $_" }
+        Write-Host $remedy.notes
+        Write-Host $remedy.documentation
+    }
+    Write-Host "Rerun in PowerShell: $($report.rerun.powershell)"
+    Write-Host "Rerun in Git Bash: $($report.rerun.git_bash)"
     Write-Host 'Host GPU visibility does not verify container GPU access or KataGo execution.'
 }
 if (-not $ready) { exit 2 }

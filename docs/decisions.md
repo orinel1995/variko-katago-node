@@ -2,6 +2,20 @@
 
 Status: locally implemented; device/release decisions pending. Decision register ID: `NODE-D1`. Created: 2026-11-28.
 
+## Host setup follow-up, 2026-11-28
+
+- The Windows bootstrap remains the single owner of host discovery and recommendations.
+  `setup.sh` is a Git Bash argument/path adapter to that bootstrap, with no independent installer.
+  Direct Git Bash invocation of a `.cmd` failed for repository paths containing spaces; the
+  `.sh` adapter avoids that extra batch-launch boundary and has executable fixture coverage.
+- Host doctor keeps schema version 1 and existing `recommendations`, with additive `remedies`
+  and `rerun` shell-specific fields. `-Doctor` renders text; `-Json` explicitly selects JSON.
+  Docker CLI presence, daemon availability and container mode are separate observations.
+  Installation commands are suggestions only; no automatic system changes, UAC elevation,
+  reboot or arbitrary NVIDIA driver selection. Missing WinGet has an official installer fallback.
+- README owns the current managed first-launch sequence; the older manual path remains available.
+  Real engine/GPU/container/SSH evidence and NODE-18 remain pending.
+
 ## Confirmed
 
 | ID | Decision | Consequence |

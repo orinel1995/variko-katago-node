@@ -16,10 +16,86 @@ The first delivery is independent of the Variko application. A local reference c
 exercises the public protocol; application integration remains a separate future gate (NODE-18).
 CPU and GPU deployments use the same agent implementation.
 
-Start on Windows without host Python: run `.\setup.cmd` from the full source distribution.
-Use `.\setup.cmd -Doctor -Json` for read-only prerequisite checks, or `-Cpu` for CPU/synthetic
-onboarding. Missing Docker/WSL/driver prerequisites produce instructions; nothing installs silently.
-Follow the [self-service operator guide](docs/operator-guide.md).
+## Первый запуск на Windows 11 / RTX 3060 без сайта
+
+Открой корень **полного репозитория** в PowerShell или Git Bash. Python на Windows для этого
+маршрута не нужен. Первичная установка скачивает Docker-образ, зависимости, KataGo и модель;
+после установки локальные проверки работают без сайта. Реальный GPU/container-прогон пока
+ожидает проверки на целевом ПК.
+
+1. **Проверь окружение.** Doctor только читает состояние и показывает команды для обеих консолей:
+
+   | Действие | PowerShell | Git Bash |
+   | --- | --- | --- |
+   | Понятные рекомендации | `.\setup.cmd -Doctor` | `./setup.sh -Doctor` |
+   | Машиночитаемый отчёт | `.\setup.cmd -Doctor -Json` | `./setup.sh -Doctor -Json` |
+
+   При отсутствии Docker и наличии WinGet предложена команда
+   `winget.exe install --exact --id Docker.DockerDesktop --source winget --interactive`.
+   Если WinGet отсутствует, doctor предлагает открыть официальный установщик. Установленный,
+   но остановленный Docker предлагается запустить, Windows containers — переключить на Linux.
+
+   Для отсутствующего WSL предлагается `wsl.exe --install --no-distribution`; установка WSL
+   требует консоль **от имени администратора**. После нужной перезагрузки выполни
+   `wsl.exe --update` и `wsl.exe --set-default-version 2`, включи в Docker Desktop
+   **Settings → General → Use the WSL 2 based engine** и Linux containers. Команды подходят обеим
+   консолям. Драйвер NVIDIA выбирается на официальном сайте по подсказке doctor; его наличие
+   проверяется через `nvidia-smi.exe`. Команды установки doctor самостоятельно не выполняет.
+   После установки открой консоль заново, запусти Docker Desktop и повтори doctor. Код возврата
+   `2` означает, что окружение требует действий; `0` — необходимые признаки окружения обнаружены.
+
+   Источники: [Docker для Windows](https://docs.docker.com/desktop/setup/install/windows-install/),
+   [GPU через WSL 2](https://docs.docker.com/desktop/features/gpu/),
+   [команды WSL](https://learn.microsoft.com/en-us/windows/wsl/basic-commands).
+
+2. **Запусти мастер установки.** PowerShell: `.\setup.cmd`; Git Bash: `./setup.sh`.
+   Подтверди сборку образа ответом `yes`. Мастер скачает закреплённые KataGo **1.16.5** и
+   **b18-модель**, проверит SHA-256, выполнит короткий настоящий анализ и сохранит
+   `local/node.toml`. На вопрос `Connect to a site now?` оставь поле пустым.
+   Ожидаемый успешный статус: `locally_ready_disconnected`. Полная калибровка для этого не нужна.
+   Если конфигурация уже существует, её замена требует явного `-Reconfigure`.
+
+3. **Проверь обмен без движка, затем настоящий KataGo.** После успешной сборки образа
+   синтетическая проверка одинакова в обеих консолях:
+
+   ```text
+   docker.exe run --rm variko-katago-node:gpu check --smoke
+   ```
+
+   Она использует искусственный процесс и не подтверждает работу KataGo/GPU.
+   Расширенная проверка с настоящим движком, только локальным координатором и тестовыми позициями:
+
+   PowerShell:
+
+   ```powershell
+   docker.exe run --rm --gpus all --mount "type=bind,source=$PWD,target=/workspace" variko-katago-node:gpu check --real-engine --config /workspace/local/node.toml --scenario device
+   ```
+
+   Git Bash — Windows-путь для bind mount и отключение преобразования Linux-путей в аргументах:
+
+   ```bash
+   MSYS_NO_PATHCONV=1 docker.exe run --rm --gpus all --mount "type=bind,source=$(pwd -W),target=/workspace" variko-katago-node:gpu check --real-engine --config /workspace/local/node.toml --scenario device
+   ```
+
+   Сценарий проверяет выполнение заданий, параллельную работу через один процесс, адресную отмену,
+   ограничения, разрыв соединения и восстановление. Сохрани итоговый JSON. Одновременно наблюдай
+   `nvidia-smi.exe` в другой консоли: успешный анализ сам по себе не подтверждает использование
+   GPU, а `real_gpu_verified` намеренно остаётся `false` до сопоставления с аппаратными данными.
+   Если задания завершились раньше отмены/истечения lease, эти критерии остаются непроверенными.
+
+4. **Позже запусти полную настройку производительности.** PowerShell:
+   `.\setup.cmd -Calibrate`; Git Bash: `./setup.sh -Calibrate`.
+   Для повторного измерения с сохранением рекомендации добавь `-Apply`.
+   Базовый профиль работает без этой процедуры. Во время проверки оцени также отзывчивость ПК.
+
+5. **Подключи сайт, когда его интеграция будет готова.** PowerShell:
+   `.\setup.cmd -Bindings add -Site https://site.example.test`; Git Bash:
+   `./setup.sh -Bindings add -Site https://site.example.test`. Замени пример адресом своего сайта.
+   После подтверждения привязки и проверочного задания постоянный запуск:
+   `.\setup.cmd -Run` / `./setup.sh -Run`. Без сайта используй локальный `check`.
+
+Для CPU-пути добавь `-Cpu`; он использует отдельный CPU-образ и настоящий CPU KataGo.
+Подробности и альтернативный запуск через Python: [operator guide](docs/operator-guide.md).
 
 Normal setup downloads the pinned baseline (KataGo 1.16.5 + b18 model) from upstream as an explicit
 part of installation. It does not require full calibration. At completion it always prints how to

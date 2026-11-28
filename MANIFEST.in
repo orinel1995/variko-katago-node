@@ -1,4 +1,4 @@
-include LICENSE README.md AGENTS.md pyproject.toml requirements.lock setup.cmd .dockerignore .gitignore .gitattributes
+include LICENSE README.md AGENTS.md pyproject.toml requirements.lock setup.cmd setup.sh .dockerignore .gitignore .gitattributes
 recursive-include docs *.md
 recursive-include protocol *.json *.md
 recursive-include deploy *.ps1 *.cfg *.toml *.yml Dockerfile Dockerfile.gpu

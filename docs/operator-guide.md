@@ -61,6 +61,18 @@ The older manual operator path below is retained as the `setup --manual` alterna
 
 ## Windows host bootstrap (no host Python required)
 
+The current first-launch sequence, including site-free real checks and exact PowerShell/Git Bash
+commands, is in [README](../README.md#первый-запуск-на-windows-11--rtx-3060-без-сайта).
+Git Bash uses `./setup.sh`, which calls the same PowerShell bootstrap directly and supports
+repository paths containing spaces. All Windows switches apply unchanged. `-Doctor` prints
+human-readable commands for both shells; add `-Json` for the structured report. Host JSON keeps
+`recommendations` and adds `remedies` (code, commands, admin requirement, notes, official source)
+and `rerun`. Missing Docker with WinGet, missing WinGet, stopped daemon, Windows-container mode,
+WSL setup/backend and unavailable NVIDIA telemetry have distinct recommendations. Commands are
+displayed only; the operator runs them and accepts installer/UAC prompts. WSL installation needs
+an administrator terminal and may require a restart. A missing `nvidia-smi` does not identify
+which driver should be installed.
+
 1. Extract the **whole source distribution** to a local directory. In Command Prompt, Windows
    Terminal or PowerShell run `setup.cmd` (PowerShell: `.\setup.cmd`). Spaces and Cyrillic paths
    are covered by fixture tests. Avoid paths containing shell metacharacters such as `%`/`!`.
@@ -77,7 +89,9 @@ The older manual operator path below is retained as the `setup --manual` alterna
    container facts are displayed separately; neither is a successful real KataGo check. `local/`
    is protected for the current Windows user before container enrollment writes credentials.
 
-For initial **offline** setup select `normal`, `local`, blank executable, confirm `yes`, then
+The remaining prompts/file paths in this section describe **`setup --manual`** (`setup.cmd -Manual`
+or `setup.sh -Manual`), not the managed baseline installation above.
+For initial **offline manual** setup select `normal`, `local`, blank executable, confirm `yes`, then
 `smoke`. This produces usable synthetic local testing with no coordinator and no real-GPU claim.
 Cancel, EOF or failure before confirmation leaves an existing configuration unchanged. Rerun with
 `.\setup.cmd -Reconfigure` to change an existing configuration. Existing settings default to `keep`.

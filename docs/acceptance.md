@@ -201,3 +201,24 @@ quick-only/config-preservation/comparative tuning evidence, **not real device me
 Reference browser approval is an explicit harness action, not actual Variko login. The exact
 remaining server/device gates are in pairing-handoff.md. General model pool and engine update
 commands remain pending; initial pinned install does not declare that separate feature complete.
+
+## Windows first-launch follow-up, 2026-11-28
+
+| Criterion | Evidence | Remaining boundary |
+| --- | --- | --- |
+| BOOT-03: actionable read-only host doctor in both shells | `test_bootstrap.py`: missing Docker/WinGet, stopped daemon, Windows containers, WSL/admin/restart guidance and human/JSON output; **9 passed** | Installer/WSL/driver commands were displayed, never executed during development |
+| Git Bash launcher preserves spaced/Cyrillic repository paths | The same missing-prerequisites fixture was executed through CMD, PowerShell and actual Git Bash; exit 2 and no local configuration created | Actual Docker setup from either terminal is pending |
+| Site-free first launch is documented and shipped | README includes both shells, managed pinned install, empty-site choice, smoke, real device check, optional calibration and later pairing; source archive includes matching `setup.cmd`, `setup.sh`, bootstrap and README | No real KataGo/GPU/container/site run is claimed |
+
+Focused missing-feature tests were observed failing before implementation. A Git Bash launch of
+`setup.cmd` from a spaced path failed at the batch-launch boundary; the new `setup.sh` directly
+invokes the shared PowerShell bootstrap and passes the executable regression. Human `-Doctor`
+prints commands; `-Doctor -Json` preserves schema 1 and adds structured remedies/rerun fields.
+
+Verification: `.venv/Scripts/python -m pytest -q tests` -> **132 passed in 76.09s**;
+`ruff check src tests tools`, `ruff format --check src tests tools`, both protocol generators
+`--check`, `git diff --check` and synthetic `check --smoke` passed. Wheel/source build and
+`tools/review_artifacts.py` passed; source contains 211 entries and the wheel 79. The source-only
+public localhost TLS fixture remains the sole intentionally shipped test private key.
+Compute and pairing stay **1.0.0**, with unchanged public/package contract files and pins.
+NODE-T06 real CPU/GPU/WSL/Docker/SSH evidence and NODE-18 real-site integration remain pending.
