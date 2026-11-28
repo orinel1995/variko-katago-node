@@ -1,6 +1,7 @@
 # Windows 11 GPU preparation and acceptance
 
-Status: short real-engine check passed (operator evidence); full device acceptance pending.
+Status: install, calibrated apply and local fault scenario passed (operator evidence);
+extended hardware/SSH/site acceptance pending.
 Target: Windows 11, NVIDIA GeForce RTX 3060, 12 GB GDDR6.
 The owner now reports Docker Desktop and WSL installed and host doctor prerequisites observed.
 The next owner-run setup reached the GPU container, with NVIDIA telemetry reporting RTX 3060,
@@ -9,10 +10,17 @@ exposed the upstream AppImage's FUSE requirement. The owner successfully ran its
 `version`: KataGo 1.16.5, revision ba938676d7f42d70950b3a535af2466fb642008c, compiled CUDA 12.1.105.
 The following setup rerun completed a real 30-visit analysis with the pinned b18 model and saved
 the disconnected local configuration. The checker still reports `real_gpu_verified=false`;
-correlated GPU-use observations and calibration remain pending. The owner then completed the device
+correlated peak VRAM observations remain pending. The owner then completed the device
 scenario with target cancellation, a completed neighbour, pause rejection, reconnect/restart and
 zero final permits. Its lease probe completed too early to establish expiry handling; parent-only
-AppImage RSS is superseded by the new process-tree measurement, whose target rerun is pending.
+AppImage RSS is superseded by the new process-tree measurement. Its target calibration rerun
+reports 2 processes, a complete snapshot and 878-884 MiB summed RSS. The warmed three-sample
+comparison selected 2 analysis threads / 2 search threads / max batch 8 at 324.33 visits/s;
+the other candidates measured 194.10 and 238.72 visits/s. An explicit apply rerun selected the same
+settings at 390.11 visits/s (other candidates 212.89 / 374.73) and reported `applied=true`.
+The revised device scenario on the saved settings passed: cancel/healthy neighbour, pause,
+lease expiry, reconnect/restart and zero final permits. Complete summed RSS was 938651648 bytes
+across 2 processes. Peak GPU VRAM, sustained responsiveness and actual SSH/site checks remain pending.
 WSL/Docker versions are not recorded. The development computer is a different machine.
 
 ## Supported deployment path
@@ -83,8 +91,8 @@ by itself establish a safe model size, concurrency level, or GPU utilization per
 | OS, GPU and advertised VRAM | Owner-reported |
 | NVIDIA driver and WSL/kernel versions | Driver 617.42 owner-reported; WSL/kernel versions not recorded |
 | Docker Desktop/WSL installation and host doctor readiness | Owner-reported installed/observed; exact versions not recorded |
-| Container GPU smoke | NVIDIA telemetry owner-reported; compute smoke not run |
-| Agent/KataGo bridge, setup and resource policy | Short real setup analysis: 30 visits completed; full agent/device/calibration scenario pending |
+| Container GPU smoke | Real KataGo scenario passed by owner evidence; separate nbody benchmark not run |
+| Agent/KataGo bridge, setup and resource policy | Short analysis, calibration/apply, device cancellation/lease/pause/reconnect/restart passed by owner evidence |
 
 The runnable operator workflow is in [operator guide](operator-guide.md); execute the exact
 [device acceptance commands](device-acceptance.md) on the target. Host bootstrap and read-only

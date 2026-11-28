@@ -25,6 +25,9 @@ cancellations still consume slots. Late old socket messages and outputs cannot r
 is a terminal engine response for one position; `terminated` closes the whole attempt after all
 positions finish or the process is confirmed dead, with requested/accepted/observed quantities.
 `cancelling` only acknowledges intent. `noResults` is a position terminal with zero work.
+Engine search budgets are stopping targets: parallel work already in flight can produce an
+observed visit count above accepted `maxVisits`. Observed counts are never clamped to the target.
+Admission and physical slot ownership remain bounded by the shared local resource manager.
 Progress is droppable under backpressure; terminal messages are never silently dropped: a slow
 consumer causes disconnect and cancellation. Failed semantic/model validation is explicit.
 

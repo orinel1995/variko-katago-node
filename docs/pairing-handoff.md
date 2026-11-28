@@ -3,6 +3,20 @@
 Base: 58313696032ebef9205adf12d1a6d309f290aa7e. Final implementation SHA is the commit containing
 this document (reported in the handoff response; no circular self-hash in source).
 
+## Current runtime and target evidence checkpoint
+
+Runtime **`ba8a2f990afa2a53efe362c546384b937156d9b4`**, node 0.2.0; 148 local tests passed.
+Subsequent documentation-only commits record operator evidence and do not require an image rebuild.
+Windows 11/RTX 3060: managed download, AppImage startup without FUSE, short real analysis,
+calibration/apply and real local device faults passed. Applied configuration: 2 analysis threads,
+2 search threads per analysis, max batch 8. Targeted cancel preserves the neighbour; lease expiry,
+pause, reconnect/process restart and zero final permits have real-target results.
+See [acceptance ledger](acceptance.md) for identities, observations and limits of this evidence.
+
+Pairing/compute remain **1.0.0**, at the paths below with unchanged schemas/corpus/pins. Real
+Variko API/browser/receipt/SSH and multi-account integration are still NODE-18, not closed by
+standalone tests. Peak VRAM, sustained load and real SSH/host-reboot checks also remain separate.
+
 ## Consumer contract
 
 - Pairing **1.0.0**: `protocol/pairing/v1/schema.json`, `fixtures/*.json`, `pins.json` and
@@ -96,6 +110,7 @@ receipt only after a valid result/completed terminal. Run multi-account/offline 
 network/real engine end-to-end acceptance against the pinned public commit/artifact.
 
 No real Variko API/UI, production credential, application authorization/routing/fallback policy or
-private source was used to implement this handoff. Real CPU/GPU, Windows Docker/WSL image/runtime,
-driver/VRAM/desktop tuning and actual SSH/host restart tests remain pending on the target. A generic
-source/image recipe and synthetic TLS conformance cannot close those device or integration gates.
+private source was used to implement this handoff. Real target CUDA installation/analysis,
+calibration/apply and the local device fault scenario now have owner-supplied evidence above.
+Actual CPU, reviewed image identity, peak VRAM/sustained responsiveness, real SSH/host restart
+and Variko integration remain pending. Synthetic TLS conformance alone cannot close these gates.

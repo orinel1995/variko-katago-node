@@ -45,7 +45,7 @@ registration is also still a discussed future plan; no pairing implementation is
 | NODE-10 | Reconnect and replacement isolate old callbacks and events | Agent | Old socket/reader and repeated/out-of-order event fault tests | local pass: replaced reader/session, repeats and backoff |
 | NODE-11 | Reference coordinator exercises real loopback exchanges | Reference | `test_reference.py`; stream, cancellation, budgets and reconnect | local pass: actual loopback WebSockets and subprocess pipes |
 | NODE-12 | CLI and default tests require no application or production credential | CLI/package | Clean environment, fake engine, loopback-only defaults | local pass: smoke/CLI/headless, no production access |
-| NODE-13 | Actual CPU/GPU models execute through the same agent | Deployment/engine | Target-PC commands, engine/model hashes, streaming and final outputs | pending: no actual KataGo/CPU/GPU on this workstation |
+| NODE-13 | Actual CPU/GPU models execute through the same agent | Deployment/engine | Target-PC commands, engine/model hashes, streaming and final outputs | partial: target CUDA analysis/calibration/fault scenario passed by owner evidence below; real CPU and extended hardware evidence pending |
 | NODE-14 | Measured local profiles permit normal concurrent PC use | Resources/device | One/two-search comparison, latency, throughput, memory and responsiveness | pending: uncalibrated profiles; target measurements needed |
 | NODE-15 | Home-initiated SSH and host/engine recovery work | Supervisor/device | Isolated SSH endpoint, disconnect/reconnect, pause and host restart transcript | pending: SSH/host/container recovery not physically executed |
 | NODE-16 | Public package/image is independent and contains no private data | Packaging/release | Fresh clone/build; source, history, configuration and artifact review | partial: source/wheel build/install/review; image and committed clone pending |
@@ -99,7 +99,7 @@ Do not record raw credentials, user game records, or private deployment addresse
 | SETUP-09 | Redirected stdin and missing service config exit without prompts; shared noninteractive validator/probes/writer | Local pass |
 | SETUP-10 | Doctor read-only/no benchmark/connection/download, stable versioned allowlist, private endpoint/credential redaction tests | Local pass |
 | SETUP-11 | Reconfiguration defaults preserve manual limits/engine/connection; normal run never opens wizard or rewrites config | Local pass; real environment-change run pending |
-| SETUP-12 | Published operator/device instructions and executable scenarios | Pending: fresh operator on Windows/NVIDIA target |
+| SETUP-12 | Published operator/device instructions and executable scenarios | Partial: owner completed Windows/NVIDIA setup, calibration/apply and fault scenario; clean cold-start without assistance and remaining device gates pending |
 
 ## Local evidence, 2026-11-28
 
@@ -353,3 +353,60 @@ Full suite: **148 passed in 81.67s**. Ruff check/format (67 Python files), both 
 whitespace checks and wheel/source build/audit passed. The source archive has 214 entries and
 wheel 79; downloaded artifacts are excluded. Actual-target rerun of revised RSS, expiry probe
 and warmed repeated calibration remains pending. The operator's saved configuration is unchanged.
+
+## Target warmed calibration and process-tree RSS: passed (operator evidence)
+
+The revised calibration completed all three candidates, each with one warm-up and three measured
+batches. The owner supplied `status=calibrated`, `applied=false`:
+
+| Search threads / max batch | Measured visits | Measured seconds | Visits/s | Sum RSS bytes |
+| --- | --- | --- | --- | --- |
+| 1 / 8 | 300 | 1.545634739 | 194.0950 | 920313856 |
+| 2 / 8 | 306 | 0.943477715 | 324.3320 | 927408128 |
+| 2 / 16 | 306 | 1.281812084 | 238.7245 | 927260672 |
+
+All candidates report `scope=process_tree_sum`, `process_count=2`, `rss_complete=true`.
+Warm-up visits are 100/102/102 and total visits 400/408/408. The selected candidate is
+**2 analysis threads, 2 search threads per analysis, max batch 8**, the fastest of this measured
+set. Sum RSS is about 878-884 MiB, including AppImage/KataGo, not GPU VRAM or unique physical RAM.
+This closes the target rerun of repeated calibration and process-tree RSS. No settings were saved.
+The revised 19x19 lease-expiry probe, peak VRAM, sustained workload and actual site/SSH integration
+remain pending. No runtime code changed or tests were rerun for this evidence update.
+
+## Target calibrated settings applied (operator evidence)
+
+The owner ran `setup.sh -Calibrate -Apply`; the result is **calibrated / applied=true** and again
+selects **2 analysis threads / 2 search threads per analysis / max batch 8**. Measured rates were
+212.8912, **390.1066**, and 374.7310 visits/s for (1,8), (2,8), (2,16), respectively. Each candidate
+had three measured batches after warm-up, complete process-tree RSS with two processes, and no
+change to per-position resource ceilings. Selected RSS was 927502336 bytes (summed process RSS,
+not VRAM). This establishes successful real-target explicit apply after a fresh comparison.
+The revised device/lease scenario must now be rerun against these saved settings. Peak VRAM,
+sustained responsiveness and actual site/SSH integration remain pending. No runtime code changed.
+
+## Target device scenario on applied settings: passed (operator evidence)
+
+The owner ran the revised `check --real-engine --scenario device` after applying the calibrated
+2 analysis / 2 search / batch 8 configuration. Results:
+
+- `mode=real-device-scenario`, configured CUDA, pinned engine/model identities unchanged.
+- Requested and accepted budget: **100 visits / 2s**. Observed single-position visits: **101**.
+  First output **0.2558s**, total **1.2101s**; parallel pair elapsed **0.1076s**.
+- Cancelled target **cancelled**, neighbour **completed**, pause admission **paused**.
+- Lease **lease_expired**, `lease_check=passed`; connections **3**, post-restart **completed**.
+- Final physical permit count **0**.
+- Complete RSS snapshot: **938651648 bytes**, **2 processes**, `scope=process_tree_sum`.
+  This is about 895 MiB summed RSS, not peak GPU VRAM or unique physical RAM.
+
+This closes the revised target fault/expiry check on the saved settings. The 101-vs-100 visit
+count is retained truthfully. KataGo checks search stopping conditions between playouts while
+other search threads can finish work already in flight; accepted search targets are not rewritten
+to match observed work. See [pinned search loop](https://github.com/lightvector/KataGo/blob/v1.16.5/cpp/search/search.cpp#L493).
+
+Standalone first installation, short real analysis, calibration/apply and the local fault scenario
+now have operator-supplied real-target evidence. Peak VRAM/long-duration responsiveness, exact
+Docker/WSL versions, real SSH/host reboot and real Variko pairing remain pending. The checker still
+emits `real_gpu_verified=false`; it does not automatically correlate hardware telemetry. Prior
+27% utilization observations and no-lag reports apply to the stated short calibration runs only.
+No runtime code changed; the last code verification remains 148 passing tests at runtime checkpoint
+`ba8a2f990afa2a53efe362c546384b937156d9b4`. This follow-up is documentation/evidence only.
