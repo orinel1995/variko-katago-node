@@ -1,13 +1,19 @@
 # Windows 11 GPU preparation and acceptance
 
-Status: planned. Target: Windows 11, NVIDIA GeForce RTX 3060, 12 GB GDDR6.
+Status: short real-engine check passed (operator evidence); full device acceptance pending.
+Target: Windows 11, NVIDIA GeForce RTX 3060, 12 GB GDDR6.
 The owner now reports Docker Desktop and WSL installed and host doctor prerequisites observed.
 The next owner-run setup reached the GPU container, with NVIDIA telemetry reporting RTX 3060,
 12288 MiB and driver 617.42. After the download fix, model installation completed and startup
 exposed the upstream AppImage's FUSE requirement. The owner successfully ran its extract-and-run
 `version`: KataGo 1.16.5, revision ba938676d7f42d70950b3a535af2466fb642008c, compiled CUDA 12.1.105.
-WSL/Docker versions and actual model initialization/GPU analysis remain unverified. The current
-development computer is a different machine; target setup rerun with automatic AppImage mode is pending.
+The following setup rerun completed a real 30-visit analysis with the pinned b18 model and saved
+the disconnected local configuration. The checker still reports `real_gpu_verified=false`;
+correlated GPU-use observations and calibration remain pending. The owner then completed the device
+scenario with target cancellation, a completed neighbour, pause rejection, reconnect/restart and
+zero final permits. Its lease probe completed too early to establish expiry handling; parent-only
+AppImage RSS is superseded by the new process-tree measurement, whose target rerun is pending.
+WSL/Docker versions are not recorded. The development computer is a different machine.
 
 ## Supported deployment path
 
@@ -78,7 +84,7 @@ by itself establish a safe model size, concurrency level, or GPU utilization per
 | NVIDIA driver and WSL/kernel versions | Driver 617.42 owner-reported; WSL/kernel versions not recorded |
 | Docker Desktop/WSL installation and host doctor readiness | Owner-reported installed/observed; exact versions not recorded |
 | Container GPU smoke | NVIDIA telemetry owner-reported; compute smoke not run |
-| Agent/KataGo bridge, setup and resource policy | Implemented, synthetic checks pass; real execution/calibration pending |
+| Agent/KataGo bridge, setup and resource policy | Short real setup analysis: 30 visits completed; full agent/device/calibration scenario pending |
 
 The runnable operator workflow is in [operator guide](operator-guide.md); execute the exact
 [device acceptance commands](device-acceptance.md) on the target. Host bootstrap and read-only

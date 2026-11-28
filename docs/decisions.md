@@ -4,6 +4,16 @@ Status: locally implemented; device/release decisions pending. Decision register
 
 ## Host setup follow-up, 2026-11-28
 
+- AppImage wrapper RSS is not total engine memory. One process-tree sampler now serves device
+  checks and calibration and reports summed RSS, process count and snapshot completeness. Shared
+  pages may be counted multiple times; this is neither unique RAM nor GPU VRAM. Failure scenarios
+  keep resource limits intact; a fresh 19x19 lease probe reduces warmed-cache completion races,
+  and the report explicitly distinguishes actual expiry from an unexercised expiry path.
+- Calibration now warms each candidate once, then measures three deterministic 19x19 batches
+  in that same engine/model instance. Rates use measured visits / measured elapsed time, with
+  warm-up and total observed work reported separately. The three candidate settings, per-position
+  budgets, concurrency, explicit apply and 120-second bound remain unchanged. Brief utilization
+  peaks or subsecond single samples do not establish a GPU ceiling or a reliable batch-size win.
 - The pinned Linux CUDA `katago` is a type-2 AppImage (ELF header bytes 8..10: `AI\x02`).
   `EngineConfig.command()` selects the documented `--appimage-extract-and-run` runtime mode
   only for that header. FUSE installation, extra container capabilities and a second backend

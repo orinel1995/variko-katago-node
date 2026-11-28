@@ -284,3 +284,72 @@ remain pending. No Docker image, system package or model was installed on the de
 - Engine/GPU analysis, calibration, SSH and real-site integration remain separate gates; the
   target must rebuild and rerun the automatic short real check. The successful manual version
   command is operator-reported evidence only; no real Linux execution occurred on the dev host.
+
+## Target short real-engine check: passed (operator evidence)
+
+The owner reran `setup.sh` after the AppImage fix and supplied the completed setup result:
+
+- Status **`locally_ready_disconnected`**, enrollment skipped and full tuning not required.
+- `quick_check.mode = real-engine`, `termination_reason = completed`, observed turn 0 visits **30**.
+- KataGo **1.16.5**, revision `ba938676d7f42d70950b3a535af2466fb642008c`.
+- Loaded model `kata1-b18c384nbt-s9996604416-d4316597426`, model version 14, batch limit 8;
+  SHA-256 `9d7a6afed8ff5b74894727e156f04f0cd36060a24824892008fbb6e0cba51f1d`.
+- Prior target telemetry: RTX 3060, 12288 MiB, NVIDIA driver 617.42. `real_gpu_verified` remains
+  **false** as emitted by the checker; concurrent hardware-use evidence has not been supplied.
+
+This closes the first-install short **real KataGo** check and establishes model initialization
+and completed analysis through the local engine/resource path. It does not establish the complete
+agent/coordinator fault scenario, concurrent cancellation, measured throughput/desktop impact,
+SSH/reboot or real Variko pairing. Next: `check --real-engine --scenario device` with concurrent
+host `nvidia-smi` observations, then optional comparative calibration. No tests were rerun for
+this evidence-only documentation update; no runtime code changed.
+
+## Target device scenario: partial pass (operator evidence)
+
+The owner supplied a real-device-scenario result with the pinned KataGo/model and CUDA backend:
+
+- Single position: requested/accepted **100 visits, 2s**, observed **100 visits**;
+  first output **0.2632s**, total **1.3515s**.
+- Parallel pair: target **cancelled**, neighbour **completed**, pair elapsed **0.1268s**.
+- Pause rejected admission as **paused**; connection count **3**; post-restart work **completed**;
+  final permit count **0**. No real-site connection was involved.
+- Lease probe reported **completed**, so actual lease-expiry termination remains **pending**.
+  Fast completion after previous searches is not proof of expiry handling.
+- Reported RSS **12,619,776 bytes** measured only the AppImage parent and is unsuitable as
+  total engine memory. GPU VRAM/utilization and desktop responsiveness were not supplied;
+  `real_gpu_verified` remains **false**. Single and pair timings have different cache/warmup
+  conditions and do not establish a throughput multiplier.
+
+Follow-up: the shared process module now sums sampled RSS across parent and descendants for both
+the device scenario and calibration, with explicit scope/count/completeness. This is a sum of RSS
+(shared pages may be counted twice), not unique physical RAM or VRAM. A native Python-child memory
+test was observed RED before implementation; **5 focused tests passed** across memory/device/
+calibration. The lease probe uses a fresh 19x19 position with the same requested/local limits;
+`lease_check` is passed only for `lease_expired`, otherwise not_exercised. Full suite and target
+rerun of those follow-ups are pending. No limits were raised or operator configuration changed.
+
+### Initial calibration observations and measurement follow-up
+
+Owner ran the original one-batch calibration twice, both `applied=false`:
+
+| Search threads / max batch | Run 1 visits/s | Run 2 visits/s |
+| --- | --- | --- |
+| 1 / 8 | 134.53 | 139.62 |
+| 2 / 8 | 148.73 | 211.70 |
+| 2 / 16 | 111.32 | 216.68 |
+
+Each measured 100 or 102 observed visits in <1s. The differing recommendations do not establish
+a stable advantage for batch 16. Owner observed a 27% GPU utilization peak during both runs.
+The supplied NVIDIA-SMI snapshot is post-run (1%, 856 MiB, no active engine); it is not engine
+peak VRAM evidence. Owner reports no noticeable desktop/input/browser delays during these two
+short runs. Parent-only RSS from these
+reports is superseded; no operator settings were applied.
+
+Measurement follow-up keeps the three candidates and local limits, but uses one warm-up plus
+three measured batches of deterministic 19x19 positions per persistent engine. Warm-up visits,
+measured visits and total visits are distinct. A focused subprocess/resource test was observed
+RED before implementation, then GREEN; **6 focused tests passed** across calibration/memory/device.
+Full suite: **148 passed in 81.67s**. Ruff check/format (67 Python files), both protocol generators,
+whitespace checks and wheel/source build/audit passed. The source archive has 214 entries and
+wheel 79; downloaded artifacts are excluded. Actual-target rerun of revised RSS, expiry probe
+and warmed repeated calibration remains pending. The operator's saved configuration is unchanged.

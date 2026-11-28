@@ -9,13 +9,52 @@ import uuid
 from dataclasses import replace
 from pathlib import Path
 
-import psutil
-
 from variko_katago_node.config import load_config, verify_engine_files
 from variko_katago_node.engine import Engine, EngineError
+from variko_katago_node.engine.process import process_tree_memory
 from variko_katago_node.onboarding.storage import save_config
 from variko_katago_node.pairing.contract import PairingError
 from variko_katago_node.resources import Resources
+
+
+async def measure_workload(engine, owner, budget):
+    samples = []
+    warmup_visits = 0
+    moves = [["B", "D4"], ["W", "Q16"], ["B", "D16"]]
+    for batch in range(4):
+        query = {
+            "moves": moves[:batch],
+            "rules": "chinese",
+            "komi": 7.5,
+            "boardXSize": 19,
+            "boardYSize": 19,
+        }
+        start = time.monotonic()
+        handles = [
+            await owner.execute(engine, owner.admit(query, budget))
+            for _ in range(owner.policy.max_concurrent)
+        ]
+        outcomes = await asyncio.gather(*(handle.wait() for handle in handles))
+        seconds = time.monotonic() - start
+        if any(outcome.reason != "completed" for outcome in outcomes):
+            raise PairingError("calibration_candidate_incomplete")
+        visits = sum(sum(outcome.observed["visits"].values()) for outcome in outcomes)
+        if batch == 0:
+            warmup_visits = visits
+        else:
+            samples.append({"seconds": seconds, "observed_visits": visits})
+    seconds = sum(sample["seconds"] for sample in samples)
+    visits = sum(sample["observed_visits"] for sample in samples)
+    return {
+        "visits_per_second": visits / max(0.001, seconds),
+        "seconds": seconds,
+        "observed_visits": visits,
+        "sample_count": len(samples),
+        "samples": samples,
+        "warmup_batches": 1,
+        "warmup_observed_visits": warmup_visits,
+        "total_observed_visits": warmup_visits + visits,
+    }
 
 
 async def measure_candidate(config):
@@ -24,26 +63,18 @@ async def measure_candidate(config):
         if engine.identity.get("git_hash") == "synthetic":
             raise PairingError("synthetic_engine_in_real_mode")
         owner = Resources(config.policy)
-        query = {"moves": [], "rules": "chinese", "komi": 7.5, "boardXSize": 19, "boardYSize": 19}
         budget = {
             "maxVisits": min(50, config.policy.max_visits),
             "maxTime": min(3, config.policy.max_time),
         }
-        start = time.monotonic()
-        handles = [
-            await owner.execute(engine, owner.admit(query, budget))
-            for _ in range(config.policy.max_concurrent)
-        ]
-        outcomes = await asyncio.gather(*(handle.wait() for handle in handles))
-        seconds = time.monotonic() - start
-        if any(outcome.reason != "completed" for outcome in outcomes):
-            raise PairingError("calibration_candidate_incomplete")
-        visits = sum(sum(outcome.observed["visits"].values()) for outcome in outcomes)
+        measurement = await measure_workload(engine, owner, budget)
+        memory = process_tree_memory(engine.pid)
         return {
-            "visits_per_second": visits / max(0.001, seconds),
-            "seconds": seconds,
-            "rss_bytes": psutil.Process(engine.pid).memory_info().rss,
-            "observed_visits": visits,
+            **measurement,
+            "rss_bytes": memory["rss_bytes"],
+            "rss_scope": memory["scope"],
+            "rss_complete": memory["complete"],
+            "process_count": memory["process_count"],
             "real_gpu_verified": False,
         }
 

@@ -3,12 +3,10 @@
 import asyncio
 import time
 
-import psutil
-
 from variko_katago_node.agent import Agent, Backoff
 from variko_katago_node.config import ConfigError
 from variko_katago_node.engine import Engine
-from variko_katago_node.engine.process import kill_tree
+from variko_katago_node.engine.process import kill_tree, process_tree_memory
 from variko_katago_node.reference.coordinator import Coordinator
 from variko_katago_node.resources import Resources
 
@@ -53,8 +51,20 @@ async def exercise_device(command, policy, *, synthetic=False):
             pair_elapsed = time.monotonic() - start
             if neighbour["reason"] != "completed":
                 raise ConfigError("neighbour_analysis_failed")
-            memory = psutil.Process(agent.engine.pid).memory_info().rss
-            await node.assign("short-lease", lease=0.01)
+            memory = process_tree_memory(agent.engine.pid)
+            # Previous probes warmed the 9x9 position/cache. Use a fresh supported
+            # board size so expiry is less likely to race an already-cached result.
+            await node.assign(
+                "short-lease",
+                lease=0.01,
+                query={
+                    "moves": [],
+                    "rules": "chinese",
+                    "komi": 7.5,
+                    "boardXSize": 19,
+                    "boardYSize": 19,
+                },
+            )
             await node.wait("accepted", "short-lease")
             lease = await node.wait("terminated", "short-lease")
             await agent.resources.pause()
@@ -85,10 +95,14 @@ async def exercise_device(command, policy, *, synthetic=False):
                 "single_first_seconds": round(first_latency, 4),
                 "single_total_seconds": round(single_elapsed, 4),
                 "pair_total_seconds": round(pair_elapsed, 4),
-                "engine_rss_bytes": memory,
+                "engine_rss_bytes": memory["rss_bytes"],
+                "engine_rss_scope": memory["scope"],
+                "engine_rss_complete": memory["complete"],
+                "engine_process_count": memory["process_count"],
                 "cancel_reason": cancelled["reason"],
                 "neighbour_reason": neighbour["reason"],
                 "lease_reason": lease["reason"],
+                "lease_check": "passed" if lease["reason"] == "lease_expired" else "not_exercised",
                 "pause_rejection": rejected["reason"],
                 "connections": agent.connections,
                 "restart_reason": recovered["reason"],

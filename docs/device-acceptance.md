@@ -66,7 +66,12 @@ Engine identity/model hashes come from the real path; a synthetic engine identit
 `real_gpu_verified` remains false because software results alone do not establish physical backend
 use. Correlate the run with host/container `nvidia-smi` observations and the actual selected binary.
 An extremely fast search may complete before cancel/lease expiry; that is reported as completed
-and is not evidence of stopping active work. Increase the operator-approved capped workload and
+and `lease_check=not_exercised` for a completed lease probe. The expiry probe now uses a fresh
+19x19 position, within the same configured limits. `engine_rss_scope=process_tree_sum` includes
+the AppImage wrapper and descendants; `engine_rss_complete` marks a complete readable snapshot.
+Summed RSS may count shared pages more than once and does not measure VRAM.
+A search finishing before the requested stop is not evidence of stopping active work.
+Increase the operator-approved capped workload and
 repeat until an active target is cancelled while its neighbour completes and expiry stops work.
 
 For each CPU/GPU profile record engine/model hashes and accepted settings. Compare background,

@@ -11,6 +11,10 @@ async def test_device_fault_scenario_is_reproducible_without_hardware(fake_comma
     assert report["mode"] == "synthetic-device-scenario"
     assert report["real_gpu_verified"] is False
     assert report["lease_reason"] == "lease_expired"
+    assert report["lease_check"] == "passed"
+    assert report["engine_rss_bytes"] > 0
+    assert report["engine_process_count"] >= 1
+    assert report["engine_rss_complete"] is True
     assert report["pause_rejection"] == "paused"
     assert report["connections"] >= 3
     assert report["restart_reason"] == "completed"

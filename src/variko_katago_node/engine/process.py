@@ -7,6 +7,31 @@ import signal
 import psutil
 
 
+def process_tree_memory(pid):
+    """Sum sampled RSS for the owner and descendants; shared pages may be counted twice."""
+    complete = True
+    processes = []
+    try:
+        parent = psutil.Process(pid)
+        processes.append(parent)
+        processes.extend(parent.children(recursive=True))
+    except psutil.Error:
+        complete = False
+    total, count = 0, 0
+    for process in processes:
+        try:
+            total += process.memory_info().rss
+            count += 1
+        except psutil.Error:
+            complete = False
+    return {
+        "rss_bytes": total if count else None,
+        "process_count": count,
+        "scope": "process_tree_sum",
+        "complete": complete,
+    }
+
+
 class ProcessTree:
     """OS ownership survives parent exit: POSIX process group / Windows Job."""
 

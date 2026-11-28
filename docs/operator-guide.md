@@ -73,6 +73,11 @@ local/node.toml`; add `--apply` to save the measured recommendation. Windows: `s
 then `-Calibrate -Apply`. It compares bounded thread/batch candidates within the configured total
 concurrency, preserves the old cfg/config on failure/cancel, and does not reset site bindings.
 Throughput is measured; desktop responsiveness still requires operator assessment on the target.
+Each candidate keeps one engine/model loaded for one warm-up batch and three measured batches
+over deterministic 19x19 positions. Warm-up visits are separate from measured visits; total visits
+include both. Throughput is measured visits divided by summed measured elapsed time. Limits and
+concurrency are unchanged, with the existing 120-second calibration bound. RSS is sampled across
+the process tree, including AppImage children, with scope/count/completeness; it is not GPU VRAM.
 
 Host management: `setup.cmd -Manage`, `-Bindings add -Site https://site.example.test`,
 `-Bindings list`, `-Bindings revoke -Number 1 -Offline`; add `-Cpu` for the CPU image.

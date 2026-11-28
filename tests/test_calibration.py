@@ -61,3 +61,23 @@ async def test_calibration_cancel_preserves_previous_config_and_cleans_candidate
         await task
     assert path.read_bytes() == before
     assert not list(tmp_path.glob("calibration-*.tmp"))
+
+
+async def test_measurement_discards_warmup_and_combines_repeated_work(fake_command):
+    from variko_katago_node.engine import Engine
+    from variko_katago_node.onboarding.calibration import measure_workload
+    from variko_katago_node.resources import Policy, Resources
+
+    owner = Resources(Policy(max_concurrent=2, max_visits=50))
+    async with Engine([*fake_command, "--delay", "0.01"]) as engine:
+        result = await measure_workload(engine, owner, {"maxVisits": 50, "maxTime": 2})
+        assert result["warmup_batches"] == 1
+        assert result["sample_count"] == 3
+        assert len(result["samples"]) == 3
+        assert result["observed_visits"] == 300
+        assert result["warmup_observed_visits"] == 100
+        assert result["total_observed_visits"] == 400
+        assert result["seconds"] > 0
+        assert result["visits_per_second"] == pytest.approx(300 / result["seconds"])
+        assert owner.used == 0
+        assert not engine.active
