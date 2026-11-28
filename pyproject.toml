@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "variko-katago-node"
-version = "0.1.0"
+version = "0.2.0"
 description = "Independent, locally bounded KataGo analysis worker"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -23,6 +23,8 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "variko_katago_node.protocol" = ["*.json", "fixtures/*.json"]
+"variko_katago_node.pairing" = ["data/*.json", "data/fixtures/*.json"]
+"variko_katago_node.onboarding" = ["catalogue.json"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

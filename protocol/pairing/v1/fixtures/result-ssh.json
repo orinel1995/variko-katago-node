@@ -1,0 +1,20 @@
+{
+  "binding_id": "binding_synthetic",
+  "binding_token": "synthetic_binding_yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+  "compute_token": "synthetic_compute_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "connection": {
+    "host": "ssh.example.test",
+    "host_key": "ssh-ed25519 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "port": 22,
+    "remote_port": 8765,
+    "transport": "ssh",
+    "user": "node"
+  },
+  "created_at": 1800000000,
+  "kind": "result",
+  "request_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "verification": {
+    "state": "pending"
+  },
+  "version": "1.0.0"
+}

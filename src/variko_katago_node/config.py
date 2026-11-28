@@ -126,7 +126,7 @@ def from_dict(data):
             raise ConfigError("invalid_engine_configuration") from None
     _keys(data.get("connection", {}), ["mode", "endpoint", "token_file"])
     connection = {"mode": "local", **data.get("connection", {})}
-    if connection["mode"] not in {"local", "coordinator"}:
+    if connection["mode"] not in {"local", "coordinator", "bindings"}:
         raise ConfigError("invalid_connection_mode")
     if connection["mode"] == "coordinator":
         if "endpoint" not in connection:

@@ -1,0 +1,7 @@
+{
+  "device_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "kind": "create",
+  "poll_secret_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "request_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "version": "1.0.0"
+}

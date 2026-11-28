@@ -1,6 +1,6 @@
 # Self-service setup and device discovery
 
-Status: planned extension. Task ID: `NODE-T08`. Requested: 2026-11-28.
+Status: implemented locally in node 0.2.0; target and real-site acceptance pending. Task ID: `NODE-T08`. Requested: 2026-11-28.
 Related: [design](design.md), [implementation plan](implementation-plan.md),
 [acceptance ledger](acceptance.md), [Windows GPU preparation](windows-gpu.md).
 
@@ -43,7 +43,7 @@ preparation guide. A host-visible GPU is not proof of GPU access inside the cont
 - Normal run uses the saved configuration without interaction; reuse the implemented run entry
   point instead of inventing a second daemon lifecycle.
 
-These interfaces are requirements, not currently implemented commands. Existing `check --smoke`
+These interfaces are implemented; real-device evidence remains separate. Existing `check --smoke`
 remains synthetic. Existing `check --real-engine --config ...` supplies real-engine verification;
 the wizard orchestrates that checker rather than implementing another test path.
 
@@ -74,6 +74,38 @@ the wizard orchestrates that checker rather than implementing another test path.
    coordinator does not block local setup. Synthetic checks cannot claim real-GPU readiness.
 9. Print the normal start, stop/pause, reconfigure, doctor and verification commands for the
    installed distribution. The resulting runbook must be usable without this design discussion.
+
+## Confirmed first-run path: quick check, optional full tuning
+
+The owner selected a short mandatory real-engine check for initial setup. A successfully checked
+base configuration must be usable without full performance calibration. The normal path is:
+prerequisites -> install the pinned base set -> short real analysis -> optional site enrollment
+and its execution verification. Full tuning is not a readiness prerequisite.
+
+The quick check verifies artifact identity/integrity, engine/model startup, a bounded synthetic
+position through the real engine, terminal completion and cleanup. Synthetic smoke alone cannot
+satisfy it. If the real check fails, show the exact unfinished stage/remedy; do not label the node
+ready. Site readiness remains separate from local readiness and requires a site-issued successful
+verification task once that integration exists.
+
+At the end of every successful initial setup, always state that the base profile is in use and
+full tuning has not been performed, and show how to start it later. Planned interfaces:
+
+- Native CLI: `variko-katago-node calibrate --config <saved-config>`.
+- Windows container installation: `setup.cmd -Calibrate` through the host launcher, without host Python.
+- Console management menu: Settings -> Full performance tuning.
+
+These full-tuning interfaces are implemented in node 0.2.0; target measurements remain pending. The completion screen
+must print the method valid for the installed distribution, not an inaccessible container-only
+command on the host. Skipping full tuning is a successful setup path, not an error or degraded
+state by itself. Run normal operation with the verified base profile. A later explicit calibration
+compares candidate configurations, presents a recommendation and applies it only after confirmation;
+it preserves the previous working profile and all site bindings.
+
+Required follow-up evidence (pending): initial setup succeeds with quick check only; full tuning
+is not invoked implicitly; quick-check failure cannot report ready; the completion screen always
+contains a usable full-tuning instruction for native and container distributions; a later tuning
+failure/cancellation preserves the working base configuration.
 
 ## Interaction and cleanup rules
 
@@ -123,7 +155,7 @@ one pinned base model retained as fallback, explicit engine update, model additi
 installed-pool listing and separate model selection from the console. The functional contract is
 in [managed runtime requirements](managed-runtime-requirements.md). The existing manual path/hash
 workflow is an advanced path; it does not satisfy this new normal installation requirement.
-Implementation and MANAGED acceptance criteria remain pending while functionality is discussed.
+Pinned first-install baseline and optional comparative tuning are implemented. General model pool/update/selection and the remaining MANAGED criteria remain a separate pending task.
 
 ## Integration with the running implementation
 

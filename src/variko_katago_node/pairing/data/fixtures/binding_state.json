@@ -1,0 +1,13 @@
+{
+  "binding_id": "binding_synthetic",
+  "kind": "binding_state",
+  "state": "active",
+  "verification": {
+    "attempt_id": "check",
+    "evidence_id": "receipt",
+    "request_id": "check",
+    "session": "synthetic-session",
+    "state": "verified"
+  },
+  "version": "1.0.0"
+}

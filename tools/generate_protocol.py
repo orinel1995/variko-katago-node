@@ -353,7 +353,7 @@ def main():
             else:
                 path.write_bytes(content)
     pin_bytes = (
-        json.dumps({"protocol": "1.0.0", "node": "0.1.0", "sha256": pins}, indent=2, sort_keys=True)
+        json.dumps({"protocol": "1.0.0", "node": "0.2.0", "sha256": pins}, indent=2, sort_keys=True)
         + "\n"
     ).encode()
     for directory in [ROOT / "protocol/v1", ROOT / "src/variko_katago_node/protocol"]:

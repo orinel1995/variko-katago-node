@@ -64,7 +64,18 @@ class Node:
 
 
 class Coordinator:
-    def __init__(self, *, host="127.0.0.1", port=0, token=SYNTHETIC_TOKEN, heartbeat=10, lease=30):
+    def __init__(
+        self,
+        *,
+        host="127.0.0.1",
+        port=0,
+        token=SYNTHETIC_TOKEN,
+        heartbeat=10,
+        lease=30,
+        ssl_context=None,
+        authorize=None,
+        on_node=None,
+    ):
         if host not in {"127.0.0.1", "::1", "localhost"}:
             raise ValueError("reference_requires_loopback")
         self.host, self.port, self.token, self.heartbeat, self.lease = (
@@ -76,6 +87,7 @@ class Coordinator:
         )
         self.nodes = asyncio.Queue(maxsize=16)
         self.server = None
+        self.ssl_context, self.authorize, self.on_node = ssl_context, authorize, on_node
 
     async def __aenter__(self):
         self.server = await serve(
@@ -87,6 +99,7 @@ class Coordinator:
             max_queue=8,
             compression=None,
             close_timeout=1,
+            ssl=self.ssl_context,
         )
         self.port = self.server.sockets[0].getsockname()[1]
         return self
@@ -98,11 +111,16 @@ class Coordinator:
     @property
     def url(self):
         host = f"[{self.host}]" if ":" in self.host else self.host
-        return f"ws://{host}:{self.port}"
+        return f"{'wss' if self.ssl_context else 'ws'}://{host}:{self.port}"
 
     async def _auth(self, connection, request):
         values = request.headers.get_all("Authorization")
-        if len(values) != 1 or not hmac.compare_digest(values[0], "Bearer " + self.token):
+        valid = len(values) == 1 and (
+            self.authorize(values[0])
+            if self.authorize
+            else hmac.compare_digest(values[0], "Bearer " + self.token)
+        )
+        if not valid:
             return connection.respond(HTTPStatus.UNAUTHORIZED, "authentication_failed\n")
 
     async def _heartbeats(self, node):
@@ -119,6 +137,8 @@ class Coordinator:
             node = Node(socket, hello)
             await node.send("welcome", heartbeat_seconds=self.heartbeat, lease_seconds=self.lease)
             self.nodes.put_nowait(node)
+            if self.on_node:
+                self.on_node(node)
             heartbeat = asyncio.create_task(self._heartbeats(node))
             async for raw in socket:
                 message = decode(raw)

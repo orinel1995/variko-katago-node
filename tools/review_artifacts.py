@@ -18,6 +18,11 @@ def main():
                 names = archive.namelist()
                 if not any(name.endswith("protocol/fixtures/assign.json") for name in names):
                     raise SystemExit("Missing packaged protocol corpus")
+                # Node 0.2+ ships the independent pairing contract as well.
+                if path.name.startswith("variko_katago_node-0.2") and not any(
+                    name.endswith("pairing/data/fixtures/result-ssh.json") for name in names
+                ):
+                    raise SystemExit("Missing packaged pairing corpus")
         elif path.name.endswith(".tar.gz"):
             with tarfile.open(path) as archive:
                 names = archive.getnames()
@@ -33,6 +38,10 @@ def main():
                 or any(p.startswith("credential-") or p.startswith(".env") for p in parts)
             ):
                 raise SystemExit("Forbidden artifact path")
+            if name.endswith(".key") and not (
+                path.name.endswith(".tar.gz") and name.endswith("/tests/tls/localhost.key")
+            ):
+                raise SystemExit("Unexpected private key in artifact")
         print(
             f"{path.name}: {len(names)} entries, sha256={hashlib.sha256(path.read_bytes()).hexdigest()}"
         )

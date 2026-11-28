@@ -1,6 +1,7 @@
 # Managed KataGo installation and model pool
 
-Status: functional refinement of NODE-T08; implementation pending.
+Status: pinned initial baseline installation implemented in node 0.2.0; general model pool and
+engine update/selection/rollback management remain pending as a separate task.
 Requested: 2026-11-28. This document does not claim the commands below exist yet.
 
 ## Confirmed user outcome
@@ -33,6 +34,10 @@ are unchanged. This is a usability extension, not a new engine or application-si
 - Initial node setup discloses downloads as part of installation, then installs the full default
   set automatically. Downloads of node-local artifacts are distinct from system driver/WSL/Docker
   installation, which remains an explicit operator action.
+- After installation, perform a short mandatory real-engine check and allow normal operation with
+  the verified base profile. Full configuration tuning is optional and runs later on explicit
+  request. Always show the distribution-appropriate full-tuning method at setup completion; see
+  [the confirmed quick-start path](setup-wizard-requirements.md#confirmed-first-run-path-quick-check-optional-full-tuning).
 - Keep CPU/GPU artifacts separate under the same engine version. A GPU driver visible on the host
   is not proof that CUDA/cuDNN dependencies or container GPU access work. A complete supported GPU
   runtime recipe must be selected; the existing generic Python image alone does not supply it.

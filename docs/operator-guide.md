@@ -5,6 +5,60 @@ It contains no KataGo binary, model, enrollment credential or production address
 device target: Windows 11/NVIDIA; actual target acceptance is still pending. All initial resource
 profiles are uncalibrated. MIT applies to project source; see [distribution policy](distribution.md).
 
+## Node 0.2.0 normal path
+
+The normal console setup now downloads the pinned baseline and performs a short real-engine
+analysis; no full tuning is required. For a new installation run `setup.cmd` (GPU) or
+`setup.cmd -Cpu`. CPU/GPU images are named `variko-katago-node:cpu` / `:gpu`. Initial downloads
+are an explicit part of setup, not a system software installation. GPU recipe/actual hardware
+acceptance remains pending; the recipe supplies CUDA/cuDNN libraries but is not measured evidence.
+
+Native CLI equivalents: `variko-katago-node setup [--site https://site.example.test]`,
+`setup --manual` for the older advanced path, and `setup --yes` for explicit noninteractive managed
+installation. Existing candidate import `setup --from-config ... --yes` remains available.
+
+After the short check, optionally enter a site origin. The wizard creates a private resumable
+registration request, opens/shows the confirmation URL/code, and waits for explicit browser approval
+in the desired site's account. No website password/session/cookie/user identity is requested or
+saved locally. Each additional account uses another `bindings add` invocation/browser approval.
+The browser must be logged into the intended account; the node cannot infer which account it is.
+
+```text
+variko-katago-node bindings add --site https://site.example.test
+variko-katago-node bindings add --resume <request-id>
+variko-katago-node bindings list
+variko-katago-node bindings verify <number>
+variko-katago-node bindings revoke <number> --offline
+variko-katago-node bindings cancel <request-id>
+```
+
+Missing site API/engine/coordinator/verification receipt is a distinct pending stage (CLI exit 3),
+not verified success. Site denial/expiry/cancel/revoke returns 2. `bindings list` shows only number,
+site, UTC date and technical status. Local revoke persists before networking and works offline;
+the running node notices it, rejects new assignments and targets that binding's work. Acknowledged
+intent does not release slots early. Notification is retried with bounded backoff when possible;
+permanent notification auth denial ends retries while local prohibition remains effective.
+
+Setup/verify checks close their temporary process. After verified enrollment, `run` stays connected
+and automatically loads all non-revoked bindings through one engine/resource owner. If it is
+already running, `bindings add` uses that owner rather than loading another model. Real checks and
+calibration require that the normal process be stopped; an execution lock prevents accidental
+duplicate loading for the same installation. Use one state directory, not one per account.
+
+The completion screen always prints full tuning. Native: `variko-katago-node calibrate --config
+local/node.toml`; add `--apply` to save the measured recommendation. Windows: `setup.cmd -Calibrate`
+then `-Calibrate -Apply`. It compares bounded thread/batch candidates within the configured total
+concurrency, preserves the old cfg/config on failure/cancel, and does not reset site bindings.
+Throughput is measured; desktop responsiveness still requires operator assessment on the target.
+
+Host management: `setup.cmd -Manage`, `-Bindings add -Site https://site.example.test`,
+`-Bindings list`, `-Bindings revoke -Number 1 -Offline`; add `-Cpu` for the CPU image.
+The Windows helper can open a public browser URL emitted by the container; it receives no request
+secret or binding credential. Always keep the manual URL/code fallback available.
+
+See [pairing handoff](pairing-handoff.md) and the [public API](../protocol/pairing/v1/README.md).
+The older manual operator path below is retained as the `setup --manual` alternative.
+
 ## Windows host bootstrap (no host Python required)
 
 1. Extract the **whole source distribution** to a local directory. In Command Prompt, Windows

@@ -1,0 +1,367 @@
+{
+  "$id": "urn:variko-katago-node:pairing:1.0.0",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "additionalProperties": false,
+      "properties": {
+        "device_id": {
+          "pattern": "^[a-f0-9]{32}$",
+          "type": "string"
+        },
+        "kind": {
+          "const": "create"
+        },
+        "poll_secret_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        },
+        "request_id": {
+          "pattern": "^[a-f0-9]{32}$",
+          "type": "string"
+        },
+        "ssh_public_key": {
+          "pattern": "^ssh-ed25519 [A-Za-z0-9+/=]{40,100}$",
+          "type": "string"
+        },
+        "version": {
+          "const": "1.0.0"
+        }
+      },
+      "required": [
+        "version",
+        "kind",
+        "request_id",
+        "device_id",
+        "poll_secret_sha256"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "pattern": "^[A-Z0-9-]{6,32}$",
+          "type": "string"
+        },
+        "confirmation_url": {
+          "maxLength": 2048,
+          "minLength": 8,
+          "type": "string"
+        },
+        "expires_at": {
+          "exclusiveMinimum": 0,
+          "maximum": 4102444800,
+          "type": "number"
+        },
+        "interval": {
+          "maximum": 30,
+          "minimum": 0.05,
+          "type": "number"
+        },
+        "kind": {
+          "const": "request"
+        },
+        "request_id": {
+          "pattern": "^[a-f0-9]{32}$",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "pending",
+            "approved",
+            "denied",
+            "expired",
+            "cancelled",
+            "slow_down"
+          ]
+        },
+        "version": {
+          "const": "1.0.0"
+        }
+      },
+      "required": [
+        "version",
+        "kind",
+        "request_id",
+        "state",
+        "expires_at",
+        "interval",
+        "confirmation_url",
+        "code"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "properties": {
+        "binding_id": {
+          "pattern": "^[a-zA-Z0-9_-]{1,128}$",
+          "type": "string"
+        },
+        "binding_token": {
+          "pattern": "^[a-zA-Z0-9_-]{32,256}$",
+          "type": "string"
+        },
+        "compute_token": {
+          "pattern": "^[a-zA-Z0-9_-]{32,256}$",
+          "type": "string"
+        },
+        "connection": {
+          "oneOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "endpoint": {
+                  "maxLength": 2048,
+                  "minLength": 8,
+                  "type": "string"
+                },
+                "transport": {
+                  "const": "direct"
+                }
+              },
+              "required": [
+                "transport",
+                "endpoint"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "host": {
+                  "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$",
+                  "type": "string"
+                },
+                "host_key": {
+                  "pattern": "^ssh-ed25519 [A-Za-z0-9+/=]{40,100}$",
+                  "type": "string"
+                },
+                "port": {
+                  "maximum": 65535,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "remote_port": {
+                  "maximum": 65535,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "transport": {
+                  "const": "ssh"
+                },
+                "user": {
+                  "pattern": "^[a-zA-Z0-9_-]{1,128}$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "transport",
+                "host",
+                "port",
+                "user",
+                "remote_port",
+                "host_key"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "created_at": {
+          "exclusiveMinimum": 0,
+          "maximum": 4102444800,
+          "type": "number"
+        },
+        "kind": {
+          "const": "result"
+        },
+        "request_id": {
+          "pattern": "^[a-f0-9]{32}$",
+          "type": "string"
+        },
+        "verification": {
+          "additionalProperties": false,
+          "properties": {
+            "attempt_id": {
+              "pattern": "^[a-zA-Z0-9_-]{1,128}$",
+              "type": "string"
+            },
+            "evidence_id": {
+              "pattern": "^[a-zA-Z0-9_-]{1,128}$",
+              "type": "string"
+            },
+            "request_id": {
+              "pattern": "^[a-zA-Z0-9_-]{1,128}$",
+              "type": "string"
+            },
+            "session": {
+              "pattern": "^[a-zA-Z0-9_-]{1,128}$",
+              "type": "string"
+            },
+            "state": {
+              "enum": [
+                "pending",
+                "verified",
+                "failed"
+              ]
+            }
+          },
+          "required": [
+            "state"
+          ],
+          "type": "object"
+        },
+        "version": {
+          "const": "1.0.0"
+        }
+      },
+      "required": [
+        "version",
+        "kind",
+        "request_id",
+        "binding_id",
+        "connection",
+        "compute_token",
+        "binding_token",
+        "created_at",
+        "verification"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "properties": {
+        "binding_id": {
+          "pattern": "^[a-zA-Z0-9_-]{1,128}$",
+          "type": "string"
+        },
+        "kind": {
+          "const": "binding_state"
+        },
+        "state": {
+          "enum": [
+            "active",
+            "revoked"
+          ]
+        },
+        "verification": {
+          "additionalProperties": false,
+          "properties": {
+            "attempt_id": {
+              "pattern": "^[a-zA-Z0-9_-]{1,128}$",
+              "type": "string"
+            },
+            "evidence_id": {
+              "pattern": "^[a-zA-Z0-9_-]{1,128}$",
+              "type": "string"
+            },
+            "request_id": {
+              "pattern": "^[a-zA-Z0-9_-]{1,128}$",
+              "type": "string"
+            },
+            "session": {
+              "pattern": "^[a-zA-Z0-9_-]{1,128}$",
+              "type": "string"
+            },
+            "state": {
+              "enum": [
+                "pending",
+                "verified",
+                "failed"
+              ]
+            }
+          },
+          "required": [
+            "state"
+          ],
+          "type": "object"
+        },
+        "version": {
+          "const": "1.0.0"
+        }
+      },
+      "required": [
+        "version",
+        "kind",
+        "binding_id",
+        "state",
+        "verification"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "ack"
+        },
+        "request_id": {
+          "pattern": "^[a-f0-9]{32}$",
+          "type": "string"
+        },
+        "version": {
+          "const": "1.0.0"
+        }
+      },
+      "required": [
+        "version",
+        "kind",
+        "request_id"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "properties": {
+        "binding_id": {
+          "pattern": "^[a-zA-Z0-9_-]{1,128}$",
+          "type": "string"
+        },
+        "kind": {
+          "const": "revoke"
+        },
+        "version": {
+          "const": "1.0.0"
+        }
+      },
+      "required": [
+        "version",
+        "kind",
+        "binding_id"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "enum": [
+            "not_found",
+            "not_supported",
+            "invalid_request",
+            "unauthorized",
+            "expired",
+            "denied",
+            "cancelled",
+            "slow_down",
+            "temporary_unavailable",
+            "conflict"
+          ]
+        },
+        "kind": {
+          "const": "error"
+        },
+        "version": {
+          "const": "1.0.0"
+        }
+      },
+      "required": [
+        "version",
+        "kind",
+        "code"
+      ],
+      "type": "object"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+# Unmeasured GPU runtime recipe; target-driver/container acceptance remains pending.
+ARG CUDA_IMAGE=nvidia/cuda:12.1.1-cudnn8-runtime-ubuntu22.04
+FROM ${CUDA_IMAGE} AS cuda
+FROM python:3.12-slim-bookworm
+RUN apt-get update && apt-get install -y --no-install-recommends openssh-client libgomp1 libzip4 libzstd1 && rm -rf /var/lib/apt/lists/*
+COPY --from=cuda /usr/local/cuda-12.1/targets/x86_64-linux/lib/ /opt/cuda/lib/
+COPY --from=cuda /usr/lib/x86_64-linux-gnu/libcudnn* /opt/cuda/lib/
+ENV LD_LIBRARY_PATH=/opt/cuda/lib:/usr/local/nvidia/lib:/usr/local/nvidia/lib64
+ENV NVIDIA_VISIBLE_DEVICES=all NVIDIA_DRIVER_CAPABILITIES=compute,utility
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 KATAGO_NODE_CONTEXT=container
+WORKDIR /opt/node
+COPY pyproject.toml README.md LICENSE ./
+COPY src ./src
+RUN python -m pip install --no-cache-dir .
+WORKDIR /workspace
+ENTRYPOINT ["variko-katago-node"]

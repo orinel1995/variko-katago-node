@@ -104,3 +104,10 @@ async def test_late_final_cannot_change_cancellation_reason(fake_command):
         result = await handle.wait()
         await handle.cancel("cancelled")
         assert result.reason == "lease_expired"
+
+
+async def test_engine_budget_allows_terminal_serialization_overhead(fake_command):
+    async with Engine([*fake_command, "--delay", "0.05"]) as engine:
+        query = {**QUERY, "analyzeTurns": [0]}
+        result = await (await engine.submit(query, {"maxVisits": 30, "maxTime": 0.05})).wait()
+        assert result.reason == "completed"

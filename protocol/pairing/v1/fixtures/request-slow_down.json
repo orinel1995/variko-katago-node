@@ -1,0 +1,10 @@
+{
+  "code": "EXAMPLE1",
+  "confirmation_url": "https://site.example.test/confirm/EXAMPLE1",
+  "expires_at": 2000000000,
+  "interval": 2,
+  "kind": "request",
+  "request_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "state": "slow_down",
+  "version": "1.0.0"
+}

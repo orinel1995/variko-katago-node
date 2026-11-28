@@ -1,0 +1,32 @@
+{
+  "engine_version": "1.16.5",
+  "model": {
+    "id": "kata1-b18c384nbt-s9996604416-d4316597426",
+    "url": "https://media.katagotraining.org/uploaded/networks/models/kata1/kata1-b18c384nbt-s9996604416-d4316597426.bin.gz",
+    "sha256": "9d7a6afed8ff5b74894727e156f04f0cd36060a24824892008fbb6e0cba51f1d",
+    "source": "https://katagotraining.org/networks/",
+    "redistribution": "download-from-upstream; not bundled"
+  },
+  "assets": {
+    "linux-cpu": {
+      "url": "https://github.com/lightvector/KataGo/releases/download/v1.16.5/katago-v1.16.5-eigen-linux-x64.zip",
+      "sha256": "61401d4ddabb4255f67b63e405a9f730426d5b38b5b72a519a9a02c2139ea05b",
+      "executable": "katago"
+    },
+    "windows-cpu": {
+      "url": "https://github.com/lightvector/KataGo/releases/download/v1.16.5/katago-v1.16.5-eigen-windows-x64.zip",
+      "sha256": "02c0dd2417939bf891988f7106e4776e513c2a198e2338bd42aa826def67669b",
+      "executable": "katago.exe"
+    },
+    "linux-cuda": {
+      "url": "https://github.com/lightvector/KataGo/releases/download/v1.16.5/katago-v1.16.5-cuda12.1-cudnn8.9.7-linux-x64.zip",
+      "sha256": "6e193040d90400eac828ebbfc49697b226eaaab69d0bfefba77a16126cb4ed25",
+      "executable": "katago"
+    },
+    "windows-cuda": {
+      "url": "https://github.com/lightvector/KataGo/releases/download/v1.16.5/katago-v1.16.5-cuda12.1-cudnn8.9.7-windows-x64.zip",
+      "sha256": "f9fd1d49898abd6995f7fe3a34bf21fb7a59013de2e2d1653d6da0e2333bf170",
+      "executable": "katago.exe"
+    }
+  }
+}

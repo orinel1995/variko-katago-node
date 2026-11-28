@@ -74,6 +74,8 @@ class Session:
 
     async def emit(self, attempt, kind, **data):
         if self.current:
+            if self.owner.event_observer:
+                self.owner.event_observer(self.id, attempt, kind, data)
             attempt.seq += 1
             await self.send(
                 kind,
@@ -141,6 +143,11 @@ class Session:
 
     async def assign(self, message):
         key = (message["request_id"], message["attempt_id"])
+        if self.owner.admission_guard and not self.owner.admission_guard():
+            await self.send(
+                "rejected", request_id=key[0], attempt_id=key[1], reason="binding_revoked"
+            )
+            return
         if key in self.seen:
             return  # An accepted/rejected attempt cannot execute twice.
         if len(self.seen) >= 4096:
@@ -235,7 +242,16 @@ class Session:
 
 class Agent:
     def __init__(
-        self, engine, resources, *, node_id="local-node", clock=time.monotonic, send_timeout=2
+        self,
+        engine,
+        resources,
+        *,
+        node_id="local-node",
+        clock=time.monotonic,
+        send_timeout=2,
+        manage_engine=True,
+        ssl_context=None,
+        event_observer=None,
     ):
         self.engine, self.resources = engine, resources
         self.node_id, self.clock, self.send_timeout = node_id, clock, send_timeout
@@ -243,6 +259,12 @@ class Agent:
         self.owned_tasks = set()
         self.connections = 0
         self.last_error = None
+        self.manage_engine, self.ssl_context, self.event_observer = (
+            manage_engine,
+            ssl_context,
+            event_observer,
+        )
+        self.admission_guard = None
 
     async def attach(self, transport):
         old = self.current
@@ -261,6 +283,9 @@ class Agent:
     async def tick(self):
         session = self.current
         if session is None:
+            return
+        if self.admission_guard and not self.admission_guard():
+            await session.lost()
             return
         now = self.clock()
         for attempt in list(session.attempts.values()):
@@ -293,6 +318,9 @@ class Agent:
             while not stop.is_set():
                 try:
                     if not self.engine.ready:
+                        if not self.manage_engine:
+                            await asyncio.sleep(0.05)
+                            continue
                         previous = self.engine
                         if previous.process:
                             await previous.close()
@@ -311,6 +339,11 @@ class Agent:
                         compression=None,
                         close_timeout=1,
                         open_timeout=3,
+                        **(
+                            {"ssl": self.ssl_context}
+                            if self.ssl_context and url.startswith("wss:")
+                            else {}
+                        ),
                     ) as socket:
                         session = await self.attach(socket)
                         try:
@@ -340,5 +373,6 @@ class Agent:
     async def close(self):
         if self.current:
             await self.current.lost()
-        await self.engine.close()
+        if self.manage_engine:
+            await self.engine.close()
         await asyncio.gather(*list(self.owned_tasks), return_exceptions=True)

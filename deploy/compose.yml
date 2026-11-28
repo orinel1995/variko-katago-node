@@ -1,10 +1,10 @@
 # Recipe only; image and GPU acceptance remain pending on the target.
 services:
   node:
-    image: variko-katago-node:local
+    image: variko-katago-node:gpu
     build:
       context: ..
-      dockerfile: deploy/Dockerfile
+      dockerfile: deploy/Dockerfile.gpu
     init: true
     restart: unless-stopped
     working_dir: /workspace

@@ -13,6 +13,13 @@ from variko_katago_node.config import ConfigError, from_dict
 
 def protect(path):
     if os.name == "nt":
+        directory = path.is_dir()
+        security_type = "DirectorySecurity" if directory else "FileSecurity"
+        rule = (
+            "($sid,'FullControl','ContainerInherit,ObjectInherit','None','Allow')"
+            if directory
+            else "($sid,'FullControl','Allow')"
+        )
         # Apply a private DACL, even under a permissive parent directory. No secret in argv.
         script = (
             "$p=$args[0]; $acl=New-Object System.Security.AccessControl.FileSecurity; "
@@ -24,6 +31,9 @@ def protect(path):
         # PowerShell -Command argument parsing differs from -File; pass the path via an env var.
         env = {**os.environ, "KATAGO_PROTECT_PATH": str(path.resolve())}
         script = script.replace("$p=$args[0]", "$p=$env:KATAGO_PROTECT_PATH")
+        script = script.replace("FileSecurity", security_type).replace(
+            "($sid,'FullControl','Allow')", rule
+        )
         result = subprocess.run(
             ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
             capture_output=True,
@@ -34,7 +44,7 @@ def protect(path):
         if result.returncode:
             raise ConfigError("credential_protection_failed")
     else:
-        path.chmod(0o600)
+        path.chmod(0o700 if path.is_dir() else 0o600)
 
 
 def serialize(config, suffix):

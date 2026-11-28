@@ -1,0 +1,19 @@
+{
+  "sha256": {
+    "fixtures/ack.json": "9b88c8aaf5e78b3bd308b9d880f5c104892505d65e23458b01c4eb41a6928dfc",
+    "fixtures/binding_state.json": "60982a3cff5d158337750cd1ecfca384c1ab1187ef109761e09eb316e9a1b20c",
+    "fixtures/create.json": "904abfb7ea4c593643abad2ce3e508018b875b2ccff2a2660069baf017fcdabd",
+    "fixtures/error.json": "0ebbed9c96d8fd6f51d6b948d8a8a3e957e23f85c13efc5f4fcbe82719cb8471",
+    "fixtures/request-approved.json": "bc768e0d1aed6ec5f42d3f413bb4900e64dcf704482f801faec32a2443357dcc",
+    "fixtures/request-cancelled.json": "db313318b01e561d4fce40d7b5c12655ff590b35a28fc4895d8fa5435de700b3",
+    "fixtures/request-denied.json": "2145745fbc3aec9a87b892b1bd3e17c6e539f0aeaf760efd51542c919b7ccc93",
+    "fixtures/request-expired.json": "f3db13fa0e1e14aa4471d82077003b8fdadbc3d4df95d96084a9607b245d5cc5",
+    "fixtures/request-slow_down.json": "6548ffd3adbd5d95afd2cc76a4f7c604c4def654abbe53e99537b9e30353a5cf",
+    "fixtures/request.json": "892e7bfbabe711ce88283896bbd1d45d933e81cc992d3aadfc2f87acacc65530",
+    "fixtures/result-ssh.json": "dbfca80f0707f361274932fabfa9f30bc066981ec0fa6d89a2abf51190d164d6",
+    "fixtures/result.json": "8f69eec7d361cbe11e406a856284edeab23c28c3e385ad6fd4bccda2c9cc6d1e",
+    "fixtures/revoke.json": "725bfcf08bed15cc745fb2da1155199d7bc694555bdf9a1b9f1539f311e87a35",
+    "schema.json": "48f3bfe2720194b011e282f1f92bc36e3abd3e3a1d6cd5d6c9549eca01eefa35"
+  },
+  "version": "1.0.0"
+}

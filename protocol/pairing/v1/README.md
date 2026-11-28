@@ -1,0 +1,100 @@
+# Device pairing protocol 1.0.0
+
+This HTTPS protocol is separate from compute WebSocket protocol **1.0.0**, which is unchanged.
+The schema, fixtures and SHA-256 pins are public and packaged under
+`variko_katago_node/pairing/data/`. `tools/generate_pairing.py --check` compares both copies.
+Consumers pin this version, `pins.json`, and the node artifact/commit; do not copy an editable fork.
+
+All payloads are UTF-8 JSON, max 64 KiB, exact `version: "1.0.0"`, strict unknown-field rejection.
+No login/email/name/internal user_id, password, cookie or browser session is accepted. Site origin
+is operator input, HTTPS only; redirects/cookies are disabled and TLS uses system trust by default.
+Reference tests explicitly trust their public synthetic localhost certificate; production has no
+TLS verification bypass. Credentials never occur in URLs, browser pages or ordinary diagnostics.
+
+## HTTPS endpoints
+
+Prefix: `/api/node-pairing/v1` on the supplied site origin.
+
+| Method/path | Authentication | Body/response kind |
+| --- | --- | --- |
+| POST `/requests` | None; idempotency identity/proof in body | `create` -> `request` |
+| GET `/requests/{request_id}` | Bearer request secret | `request` |
+| GET `/requests/{request_id}/result` | Bearer request secret | approved `result` |
+| POST `/requests/{request_id}/ack` | Bearer request secret | `ack` -> `ack` |
+| DELETE `/requests/{request_id}` | Bearer request secret | `request` (cancelled) |
+| GET `/bindings/{binding_id}` | Separate binding bearer token | `binding_state` |
+| DELETE `/bindings/{binding_id}` | Separate binding bearer token | `binding_state` (revoked) |
+
+The node generates a random request ID and 256-bit random request secret, atomically persists
+them before POST, and sends only SHA-256(secret) in `create`. Repeated POST with the same ID and
+identical create body must return the same request; changed proof/body is a conflict. The server
+stores the proof and authenticates polling/result/ack/cancel by constant-time comparison with the
+hash of the bearer secret. The public confirmation code/URL/request ID cannot retrieve credentials.
+
+`request` includes public confirmation URL/code, expires_at (UTC epoch), polling interval and state.
+The confirmation URL must have the same HTTPS origin. The node opens it, always prints a manual
+link/code, and retains its request secret. In the browser the **site** authenticates the user,
+shows the device and requires explicit confirmation. The account identity and permissions are
+chosen exclusively by the site. Do not return them to the node. Each new binding needs new approval,
+including re-registration after revocation. A second account does not overwrite the first.
+
+States: pending -> approved/denied/expired/cancelled. `slow_down` increases delay. Client polling
+has a one-second default floor, obeys slower server intervals, caps backoff at 30s, caps a run at
+180 polls and a request at at most 600s. Temporary network loss keeps the request resumable. No
+poll after local deadline; Ctrl+C pauses with resume identity, explicit cancel persists cancellation.
+Resume reuses the ID/secret/create body; recreate/result/ack must be idempotent across lost replies.
+Terminal requests cannot be resumed into new authority. The server must expire unclaimed grants
+and make cancellation revoke an already allocated grant. An ack means durable local receipt only.
+
+## Binding result and execution verification
+
+`result` has an opaque binding_id, creation timestamp, connection settings and two independent
+credentials: compute_token for the coordinator and binding_token for status/revocation. Result
+retrieval is replayable by its request secret until expiry; replay must not allocate another binding.
+No executable/model path, private SSH key or application account field may be returned.
+
+For direct transport supply a WSS endpoint. For SSH supply only the documented host/port/technical
+SSH user/remote loopback port and pinned **ed25519 host public key**. The node generates its SSH
+identity locally and sends only the public key in `create`; the private key is never uploaded.
+The site provisions restricted forwarding access. Shared device tunnels/keys must not be removed
+server-side while another live binding depends on them. The node enforces strict host checking,
+batch mode, loopback local forwarding, and reference-counted process ownership. No inbound home
+port/static IP is needed. SSH host/runtime availability remains a separately measured gate.
+
+After connection the coordinator sends a short **synthetic position** through the existing compute
+protocol. The node uses its actual selected engine/model and local caps. The site must receive a
+valid result and completed terminal before returning `verification.state: verified`, with session,
+request_id, attempt_id and evidence_id. The node additionally requires matching locally observed
+completed work in that current binding/session before reporting verified. An old receipt, heartbeat,
+accepted assignment, fake local smoke or only successful enrollment cannot satisfy this step.
+
+Local stages distinguish registration_api_pending, browser_confirmation, verification_pending,
+local_engine_pending, coordinator_connecting, verification_api_pending, site_temporarily_unavailable,
+ssh_runtime_pending, verified, denied, cancelled, expired and authorization_denied. Missing Variko
+server endpoints/approval UI remain **integration pending**, not a successful connection.
+
+## Multiple bindings and revocation
+
+The private local vault stores only technical bindings; ordinary list: stable entry number, site,
+UTC date and state. Each binding Agent owns separate session/request/attempt maps, even if all
+external IDs collide. One DeviceRuntime owns the process/model and one Resources owner atomically
+admits all work. Availability announced on several sockets never reserves independent capacity.
+
+Local revoke persists a tombstone before any network call, fences new admission, closes that
+binding's connection and targets only its work. Physical slots remain charged until terminal
+output/confirmed process death. Tombstones survive restart and registration replay. The site is
+notified best effort; offline local prohibition never waits for site confirmation. Site revocation
+must close that socket and reject further compute authentication with HTTP 401/403 and/or return
+revoked on binding status. Permanent denial stops that binding; another binding/engine/tunnel stays
+alive. New registration needs a fresh browser approval.
+
+## Reference and outstanding real integration
+
+`reference/pairing.py` is a loopback TLS reference server plus compute coordinator. The harness's
+`approve(request_id)`/`deny(request_id)` represent an authenticated browser decision and are never
+node HTTP endpoints. It has no real account/auth/business model. Tests use actual TLS/WSS sockets,
+separate tokens, actual fake-engine subprocess pipes and site-issued verification receipts.
+The localhost TLS test private key is deliberately public, synthetic and never a runtime identity.
+Real Variko needs to implement the endpoints, authenticated confirmation UI, durable idempotency,
+rate limits/grant expiry/revocation and verification receipts, then execute consumer acceptance.
+This reference alone cannot close NODE-18 or prove real CPU/GPU/SSH execution.

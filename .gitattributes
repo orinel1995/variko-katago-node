@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+# Contract digests use canonical LF bytes on every checkout platform.
+*.json text eol=lf

@@ -1,7 +1,15 @@
 # Node acceptance and evidence
 
-Status: local checks passed; real device/release/integration gates pending. Ledger ID: `NODE-E1`.
+Status: node 0.2.0 local implementation; pairing/site/device gates distinguished below. Ledger ID: `NODE-E1`.
 Design: [NODE-A1](design.md). Plan: [NODE-P1](implementation-plan.md).
+
+Node 0.2.0 supersedes the discussion-only pairing notes below: pairing 1.0.0, browser enrollment,
+independent bindings/shared runtime/offline and site revoke, pinned initial baseline installation,
+short check and explicit calibration are implemented. General model pool/update management remains
+separate. See [pairing matrix](pairing-acceptance.md), [public contract](../protocol/pairing/v1/README.md)
+and [integration handoff](pairing-handoff.md). Older 85-test/artifact records remain historical
+evidence for node 0.1.0; new verification is recorded at the end of this ledger.
+
 
 Local evidence is recorded below. Synthetic subprocess/loopback evidence does not close real-device gates.
 
@@ -15,6 +23,13 @@ Integration handoff: the owner subsequently requested a local commit containing 
 node and the pending managed-runtime requirements. Earlier statements about an unborn repository
 and no commits describe the recorded verification snapshot. This handoff does not close NODE-18,
 the MANAGED criteria, or the pending real-device/image gates. No push/publication is requested.
+
+Further onboarding decision (planning only): initial setup requires a short real-engine check and
+works with the verified base profile without full tuning. Completion must always show the method
+for running full tuning later, adapted to native/container installation. This revised quick-start
+flow and the full-tuning entry points are **pending implementation**; existing `calibrate` inside
+the wizard is a bounded checker, not comparative configuration optimization. Browser-based site
+registration is also still a discussed future plan; no pairing implementation is claimed.
 
 | ID | Requirement | Owner | Expected evidence | Result |
 | --- | --- | --- | --- | --- |
@@ -146,3 +161,43 @@ whitespace), and private-key/token/production-address pattern scanning found no 
 has zero commits; the index was not changed. Docker/image contents cannot be reviewed or tested
 until an image is actually built. No commits, push, package publication or production operations
 were performed.
+
+## Node 0.2.0 pairing/onboarding verification
+
+Base SHA: 58313696032ebef9205adf12d1a6d309f290aa7e. The four existing discussion-document edits
+were preserved. Node 0.2.0; pairing 1.0.0; compute 1.0.0; engine conformance baseline 1.16.5.
+Windows development workstation/Python 3.12. No real Variko/engine/model/GPU/SSH connection,
+Docker install/build/run, system software installation, remote CI or push was performed.
+
+- Acceptance matrix was written before implementation: `docs/pairing-acceptance.md`.
+- Focused missing-feature tests and regressions were observed RED then GREEN. Latest worktree full
+  suite: `.venv/Scripts/python -m pytest -q tests` -> **126 passed**. The same **126 passed** from
+  the extracted source archive using a separate venv and locked offline wheelhouse dependencies.
+- Final wheel installed in the new venv using `pip install --no-index --no-deps`; isolated
+  `python -I -m variko_katago_node check --smoke` passed (synthetic; requested100/accepted30/
+  observed30, cancel=cancelled, neighbour=completed, real_gpu_verified=false). `pip check` passed.
+- `ruff check src tests tools`, `ruff format --check src tests tools`, both generators `--check`
+  passed. Installed-wheel pairing version/pins independently verified (14 pinned schema/corpus
+  artifacts). Compute version/schema unchanged; only its node metadata pin advances to 0.2.0.
+- `python -m build --no-isolation`: wheel/source built. `tools/review_artifacts.py`: 79 wheel and
+  210 source entries reviewed. No engine/model/local credentials/config/cache shipped. The sole
+  source test TLS private key is intentionally public and confined to `tests/tls/localhost.key`;
+  absent from runtime wheel/image COPY surfaces. Actual images remain unbuilt/unverified.
+- Public text audit: 174 files, no whitespace/production key/token/address matches apart from the
+  explicitly reviewed public TLS test fixture. Git attributes force LF for schema/corpus digests.
+
+| Artifact snapshot | SHA-256 |
+| --- | --- |
+| `variko_katago_node-0.2.0-py3-none-any.whl` | `804b3375dbbdf78a0b96023ba93d6de9c94a5b1d3fabd335d87a97d16233aeb0` |
+| `variko_katago_node-0.2.0.tar.gz` | `564015d1c4be66be96ce52d6726f3a0a3c32139bdb70289441a3e9d1e60b9d0f` |
+
+This record was appended after testing the source artifact; runtime/contracts are identical and
+this evidence append does not change code. The final commit SHA and post-commit clone verification
+are reported in the handoff. No publication is implied by the local artifact hashes.
+
+PAIR-01..08 and PAIR-10 have local synthetic TLS/subprocess/CLI evidence. PAIR-09 has key/pin/
+owned-process/ref-count/timeout tests, **not real SSH**. BOOT-01/02 have pinned installer/archive/
+quick-only/config-preservation/comparative tuning evidence, **not real device measurements**.
+Reference browser approval is an explicit harness action, not actual Variko login. The exact
+remaining server/device gates are in pairing-handoff.md. General model pool and engine update
+commands remain pending; initial pinned install does not declare that separate feature complete.

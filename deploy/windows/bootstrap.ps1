@@ -4,6 +4,16 @@ param(
     [switch]$Cpu,
     [switch]$Run,
     [switch]$Reconfigure,
+    [switch]$Calibrate,
+    [switch]$Apply,
+    [switch]$Manage,
+    [switch]$Manual,
+    [ValidateSet('add','list','revoke','verify','cancel')][string]$Bindings,
+    [int]$Number,
+    [string]$Site,
+    [string]$Resume,
+    [switch]$Offline,
+    [switch]$NoBrowser,
     [string]$ProbeFixture
 )
 $ErrorActionPreference = 'Stop'
@@ -92,13 +102,15 @@ if (-not $ready) { exit 2 }
 if ($Doctor -or $ProbeFixture) { exit 0 }
 
 Push-Location -LiteralPath $RepoRoot
+$browserJob = $null
 try {
-    $image = 'variko-katago-node:local'
+    $image = $(if ($Cpu) { 'variko-katago-node:cpu' } else { 'variko-katago-node:gpu' })
+    $dockerfile = $(if ($Cpu) { 'deploy/Dockerfile' } else { 'deploy/Dockerfile.gpu' })
     $null = & docker image inspect $image 2>$null
     if ($LASTEXITCODE -ne 0) {
         $answer = Read-Host 'Build the local Python runtime image (downloads base image/dependencies)? yes/no [no]'
         if ($answer -ne 'yes') { exit 2 }
-        & docker build -f deploy/Dockerfile -t $image .
+        & docker build -f $dockerfile -t $image .
         if ($LASTEXITCODE -ne 0) { exit 2 }
     }
     $localDir = Join-Path $RepoRoot 'local'
@@ -113,12 +125,55 @@ try {
     $facts | ConvertTo-Json -Depth 4 | Set-Content -Encoding UTF8 -LiteralPath (Join-Path $localDir 'host-observations.json')
     $dockerArgs = @('run', '--rm', '--init', '--mount', "type=bind,source=$RepoRoot,target=/workspace", '-w', '/workspace')
     if (-not $Cpu) { $dockerArgs += @('--gpus', 'all') }
-    if ($Run) {
+    if ($Calibrate) {
+        $dockerArgs += @($image, 'calibrate', '--config', '/workspace/local/node.toml')
+        if ($Apply) { $dockerArgs += '--apply' }
+    } elseif ($Manage) {
+        $dockerArgs += @('-it', $image, 'manage', '--config', '/workspace/local/node.toml')
+    } elseif ($Bindings) {
+        if ($Bindings -eq 'add' -and -not $NoBrowser) { $dockerArgs += '-it' }
+        $dockerArgs += @($image, 'bindings', $Bindings, '--config', '/workspace/local/node.toml')
+        if ($Bindings -in @('revoke','verify')) { $dockerArgs += [string]$Number }
+        if ($Site) { $dockerArgs += @('--site', $Site) }
+        if ($Resume -and $Bindings -eq 'cancel') { $dockerArgs += $Resume }
+        elseif ($Resume) { $dockerArgs += @('--resume', $Resume) }
+        if ($NoBrowser) { $dockerArgs += '--no-browser' }
+        if ($Offline) { $dockerArgs += '--offline' }
+    } elseif ($Run) {
         $dockerArgs += @('--name', 'variko-katago-node', $image, 'run', '--config', '/workspace/local/node.toml')
     } else {
         $dockerArgs += @('-it', $image, 'setup', '--config', '/workspace/local/node.toml', '--host-report', '/workspace/local/host-observations.json')
+        $dockerArgs += @('--backend', $(if ($Cpu) { 'cpu' } else { 'cuda' }))
         if ($Reconfigure) { $dockerArgs += '--reconfigure' }
+        if ($Manual) { $dockerArgs += '--manual' }
+        if ($Site) { $dockerArgs += @('--site', $Site) }
+    }
+    if (-not $NoBrowser -and -not $Run -and -not $Calibrate) {
+        $noticePath = Join-Path $localDir 'pairing/browser.json'
+        $startedAt = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+        $browserJob = Start-Job -ArgumentList $noticePath,$startedAt -ScriptBlock {
+            param($NoticePath,$StartedAt)
+            $seen = ''
+            while ($true) {
+                try {
+                    if (Test-Path -LiteralPath $NoticePath) {
+                        $file = Get-Item -LiteralPath $NoticePath
+                        if ($file.Length -lt 8192 -and ([DateTimeOffset]$file.LastWriteTimeUtc).ToUnixTimeSeconds() -ge $StartedAt) {
+                            $notice = Get-Content -Raw -Encoding UTF8 -LiteralPath $NoticePath | ConvertFrom-Json
+                            if ($notice.request_id -ne $seen -and $notice.url -match '^https://' -and $notice.expires_at -gt [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()) {
+                                $seen = $notice.request_id
+                                Start-Process -FilePath $notice.url
+                            }
+                        }
+                    }
+                } catch { }
+                Start-Sleep -Milliseconds 500
+            }
+        }
     }
     & docker @dockerArgs
     exit $LASTEXITCODE
-} finally { Pop-Location }
+} finally {
+    if ($browserJob) { Stop-Job -Job $browserJob; Remove-Job -Job $browserJob }
+    Pop-Location
+}

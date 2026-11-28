@@ -182,7 +182,10 @@ class Engine:
         return handle
 
     async def _deadline(self, handle):
-        await asyncio.sleep(handle.budget["maxTime"] * len(handle.turns))
+        # The engine enforces maxTime itself. Allow a small non-compute allowance
+        # for scheduling/terminal serialization before declaring a stuck request.
+        overhead = max(0.05, min(0.25, handle.budget["maxTime"] * 0.1))
+        await asyncio.sleep(handle.budget["maxTime"] * len(handle.turns) + overhead)
         await handle.cancel("timeout")
 
     async def _cancel_deadline(self, handle):

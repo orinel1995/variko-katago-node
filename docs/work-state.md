@@ -1,5 +1,47 @@
 # Implementation working state
 
+## Final verification: onboarding + pairing (owner authorized code and final commit)
+
+Runtime and contract implementation complete. Latest worktree and extracted-source suites each
+passed 126 tests; final wheel isolated smoke/pip/pairing pins, Ruff and both drift checks pass.
+Source/wheel review passes; model pool remains absent. Final local commit and exact-clone check
+are the remaining handoff steps. No real device/site/image/SSH success is claimed.
+
+Current base SHA 5831369; the four pre-existing documentation edits are preserved. No subagents,
+private site code, production connection, push or system installation. Acceptance matrix was
+created before code at `docs/pairing-acceptance.md`.
+
+Implemented surfaces so far: independent pairing 1.0.0 schema/corpus/generator, HTTPS client with
+idempotent secret-bound requests, private locked atomic vault, shared DeviceRuntime/BindingService,
+per-binding Agent fencing/revoke, SSH key generation/pinned shared tunnel owner, TLS reference
+server, bindings CLI/setup/doctor, managed initial pinned baseline (not model pool), quick check,
+explicit comparative calibration and Windows host command/browser bridge. Compute version stays
+1.0.0; node version 0.2.0. Synthetic TLS fixtures under tests/tls deliberately contain a public
+test-only private key (never used/packaged as a runtime credential).
+
+Focused tests RED/GREEN: contract5, store/client6 (+1 sharing regression), shared runtime1 (including
+equal external session/request/attempt IDs), TLS reference4, tunnel2, CLI2, baseline6, calibration2.
+Original85 tests retained. First full run: 112 passed/1 supervisor failure; isolated reference
+suite and eight repeated TLS-success runs passed. Added chained cause and bounded atomic-replace
+retry with a reproducing PermissionError test (RED/GREEN). Full fresh verification still required.
+
+Historical in-progress checklist (completed below): close lifecycle/adversarial findings (restart tunnel, notifications/backoff, expiry/cancel,
+owner lock on every real execution entry, statuses); finish CLI/reference tools and host help;
+update public pairing contract instructions and all acceptance/handoff docs; package/drift/build/
+fresh install/public review; run whole suite; final local commit, report SHA. Real Variko, CPU/GPU,
+Docker/SSH target checks remain pending. General model pool/update remains separate and absent.
+
+The older discussion/initial-run history below is historical and does not override this assignment.
+
+Latest discussion decision: first setup uses a short mandatory real-engine check, then the base
+profile must work without full tuning. Always print how to launch full tuning later for the actual
+distribution (planned native `calibrate`, Windows `setup.cmd -Calibrate`, management menu).
+No runtime implementation/tests/commit requested in this discussion. Browser device registration
+is a future plan only: HTTPS request/browser approval/secret-bound polling, independent opaque
+bindings sharing one engine/resource ceiling, isolated revoke and shared verified SSH ownership.
+Do not begin pairing implementation from the earlier imperative message: the owner explicitly
+clarified that it was planning material while initial onboarding is still being discussed.
+
 Handoff update: the owner subsequently authorized a local commit for transfer to an integration
 repository. That request supersedes the original no-commit restriction below. Push, publication
 and production operations remain unauthorized. Include both the implemented node and the pending

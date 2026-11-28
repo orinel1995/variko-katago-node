@@ -48,8 +48,12 @@ async def watch_control(config_path, agent, stop):
                         agent.resources.resume()
                     elif data.get("action") == "stop":
                         stop.set()
-                    if agent.current:
+                    if getattr(agent, "current", None):
                         await agent.current.availability()
+                    elif hasattr(agent, "entries"):
+                        for binding_agent, _stop, _task in list(agent.entries.values()):
+                            if binding_agent.current:
+                                await binding_agent.current.availability()
         except (OSError, ValueError, AttributeError):
             pass
         await asyncio.sleep(0.1)

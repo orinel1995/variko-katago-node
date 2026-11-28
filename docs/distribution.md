@@ -26,10 +26,17 @@ an engine nor a model. Container build/run and a reviewed base-image digest rema
 Docker is unavailable here. Do not publish an unmeasured CPU/GPU image as validated. Select a
 compatible CUDA runtime only after measuring the target driver and checking upstream notices.
 
-Consumers pin node 0.1.0, protocol 1.0.0 and the SHA-256 entries in `protocol/v1/pins.json`, plus the
+Consumers pin node 0.2.0, compute protocol 1.0.0 and the SHA-256 entries in `protocol/v1/pins.json`, plus the
 released artifact digest when one exists. `tools/generate_protocol.py --check` detects schema,
 catalogue and fixture drift in public and packaged copies. Protocol 1.0.0 accepts exact-version
 peers; unknown semantic fields fail explicitly and opaque extensions cannot change execution.
 New incompatible semantics need a protocol revision and corpus update, not a private schema fork.
 NODE-18 stays a later consumer-side integration: authorization, supersession, routing, fallback,
 durable queues and application lifecycle cannot be proved by this reference coordinator.
+
+Node 0.2.0 additionally packages pairing 1.0.0 schemas/fixtures/pins from `protocol/pairing/v1/`.
+The first-install catalogue pins upstream KataGo/model downloads; artifacts remain on the operator's
+disk and are not bundled. `Dockerfile.gpu` is a CUDA/cuDNN runtime recipe only, unmeasured here.
+The source archive includes one deliberately public localhost test TLS key/certificate; it is
+excluded from the runtime wheel/container COPY surface and must never be used as a runtime identity.
+`.gitattributes` enforces LF contract bytes across platforms. Both generators have CI drift checks.

@@ -1,0 +1,101 @@
+# Public node 0.2.0: onboarding and device pairing handoff
+
+Base: 58313696032ebef9205adf12d1a6d309f290aa7e. Final implementation SHA is the commit containing
+this document (reported in the handoff response; no circular self-hash in source).
+
+## Consumer contract
+
+- Pairing **1.0.0**: `protocol/pairing/v1/schema.json`, `fixtures/*.json`, `pins.json` and
+  [endpoint/state/security contract](../protocol/pairing/v1/README.md).
+- Compute **1.0.0 unchanged**: `protocol/v1/schema.json`, catalogue, fixtures and pins. The node
+  metadata pin advances to 0.2.0; no incompatible compute message/identity field was added.
+- Both contracts and corpus ship in the Python wheel and source archive. Run both generators
+  with `--check`; consumers pin digests rather than creating a second editable schema owner.
+
+## Implemented node behavior
+
+Normal setup installs the pinned KataGo 1.16.5 + b18 baseline, checks files and runs one short real
+analysis before saving. Baseline is usable without full tuning. Full comparative calibration is
+explicit (`calibrate`, `--apply` to save); previous config survives errors/cancel. Initial artifact
+installation is not a general model pool/update feature: `models`/`engine update` remain absent.
+
+Browser enrollment persists an idempotent request before HTTPS, shows URL/code, never collects a
+site password/cookie/session, and requires the private request secret for polling/result retrieval.
+Temporary network failure/lost responses/restart are resumable; denial/expiry/cancel are terminal.
+Approved bindings get independent compute/binding credentials in an owner-protected atomic vault.
+Public list is entry number, site, UTC timestamp, status. No site account identity is stored.
+
+One DeviceRuntime and Resources owner serve independent per-binding Agents. External session,
+request and attempt IDs may collide between bindings. Total admission is atomic; accepted permits
+remain held until physical terminal/process death. A device execution file lock prevents a second
+CLI/service from loading another engine for the same installation. Use one state directory per
+device installation, not separate directories per account. Other installations/OS/container file
+locking behavior still require actual deployment acceptance.
+
+Local revoke writes a tombstone before networking, blocks admission immediately, closes/cancels
+only that binding, and persists offline/across restart. Site notification is best effort with
+bounded retry; permanent denial stops retries. A live binding/SSH tunnel is not destroyed when
+another binding is revoked. Generated SSH private keys stay locally protected; only the public
+key is sent. Host pins come over authenticated HTTPS; OpenSSH enforces strict ed25519 identity,
+loopback forwarding, batch mode and device-owned/ref-counted process cleanup.
+
+Enrollment alone never reports verified analysis. The site sends a synthetic compute task, receives
+its result/completed terminal and returns a receipt matching the current binding/session/attempt.
+The node also checks its matching locally observed completed work. Missing registration/status
+APIs, engine, coordinator, tunnel or receipt have distinct pending stages. Setup/verification checks
+close their temporary process; use normal `run` to stay connected afterward.
+
+## CLI for the integrating operator
+
+```text
+variko-katago-node setup [--site https://site.example.test] [--backend cpu|cuda]
+variko-katago-node setup --manual --reconfigure
+variko-katago-node bindings add --site https://site.example.test [--no-browser]
+variko-katago-node bindings add --resume <request-id>
+variko-katago-node bindings list
+variko-katago-node bindings verify <number>
+variko-katago-node bindings revoke <number> [--offline]
+variko-katago-node bindings cancel <request-id>
+variko-katago-node run
+variko-katago-node calibrate [--apply]
+variko-katago-node manage
+variko-katago-node doctor --json
+```
+
+All accept `--config` where appropriate; binding commands support `--state-dir`. Default vault is
+next to config in `pairing/device.json`. Never make per-account node configs/resource ceilings.
+Exit 0 means successful action; enrollment/verification returns 3 for a pending integration stage,
+2 for denied/expired/cancelled/revoked/needs-action. Doctor remains read-only. Headless normal run
+never opens a wizard. Initial noninteractive managed setup requires explicit `setup --yes`;
+noninteractive candidate import remains `setup --from-config ... --yes`.
+
+Windows Docker host wrapper: `setup.cmd`, `-Run`, `-Manage`, `-Calibrate [-Apply]`,
+`-Bindings add -Site ...`, `-Bindings list`, `-Bindings revoke -Number N [-Offline]`.
+Add `-Cpu` for CPU image. Browser hints contain only the public URL/code; the host helper opens
+the browser while the container keeps the secret. Without it/manual headless use, open the shown
+link in the correct account's browser and explicitly approve; no browser-session export is needed.
+
+## Reference harness and synthetic evidence
+
+`reference/pairing.py` runs actual HTTPS + WSS on loopback and provides harness-only approve/deny.
+Its tests simulate authenticated browser decisions; it is not a production authentication service.
+`tools/pairing_reference.py --cert <local-cert> --key <local-key> --auto-approve` can simulate
+approval for manual protocol development; that flag must not be interpreted as real site auth.
+Test localhost certificate/key are deliberately public fixtures trusted only by tests. Never deploy
+them. The runtime wheel/images do not contain that test key. See `docs/pairing-acceptance.md` and
+the acceptance ledger for executed results, failures fixed and remaining gates.
+
+## Real Variko work remaining (NODE-18)
+
+Implement HTTPS endpoints, authenticated browser confirmation/account choice, independent opaque
+bindings, expiring request proof storage/idempotent result/ack/cancel, rate limits and separate
+credential issuance. Return only the strict technical schema, never account PII. Support permanent
+compute auth denial/revocation and shared device SSH provisioning without removing another live
+binding's key/tunnel access. Issue the synthetic verification task and correlate a current-session
+receipt only after a valid result/completed terminal. Run multi-account/offline revoke/restart/
+network/real engine end-to-end acceptance against the pinned public commit/artifact.
+
+No real Variko API/UI, production credential, application authorization/routing/fallback policy or
+private source was used to implement this handoff. Real CPU/GPU, Windows Docker/WSL image/runtime,
+driver/VRAM/desktop tuning and actual SSH/host restart tests remain pending on the target. A generic
+source/image recipe and synthetic TLS conformance cannot close those device or integration gates.

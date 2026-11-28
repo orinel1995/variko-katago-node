@@ -27,3 +27,21 @@ def test_source_distribution_has_explicit_public_surface():
     assert "recursive-include deploy" in manifest
     assert Path(".github/workflows/tests.yml").is_file()
     assert Path("requirements.lock").is_file()
+
+
+def test_pairing_public_package_pins_and_fixtures_match():
+    result = subprocess.run(
+        [sys.executable, "tools/generate_pairing.py", "--check"], capture_output=True, text=True
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    root = Path("protocol/pairing/v1")
+    pins = json.loads((root / "pins.json").read_text())
+    assert pins["version"] == "1.0.0"
+    for name, digest in pins["sha256"].items():
+        assert hashlib.sha256((root / name).read_bytes()).hexdigest() == digest
+        assert (
+            hashlib.sha256(
+                files("variko_katago_node.pairing").joinpath("data", name).read_bytes()
+            ).hexdigest()
+            == digest
+        )

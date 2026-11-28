@@ -15,6 +15,7 @@ from variko_katago_node.onboarding.discovery import discover
 from variko_katago_node.onboarding.doctor import doctor
 from variko_katago_node.onboarding.storage import save_config
 from variko_katago_node.onboarding.wizard import Wizard
+from variko_katago_node.pairing.contract import PairingError
 from variko_katago_node.reference.coordinator import Coordinator
 from variko_katago_node.reference.scenarios import real_check, smoke
 from variko_katago_node.resources import Resources
@@ -31,6 +32,12 @@ def stop_signals(stop):
 
 async def run_agent(config, control=None):
     verify_engine_files(config)
+    if config.connection["mode"] == "bindings":
+        from variko_katago_node.pairing.commands import run_bindings
+
+        stop = asyncio.Event()
+        stop_signals(stop)
+        return await run_bindings(config, control, stop)
     if config.connection["mode"] != "coordinator":
         raise ConfigError("local_mode_use_check_or_configure_coordinator")
     token = credential(config)
@@ -38,6 +45,11 @@ async def run_agent(config, control=None):
     agent = Agent(Engine(config.engine.command()), owner, node_id=config.node_id)
     stop = asyncio.Event()
     stop_signals(stop)
+    from variko_katago_node.pairing.commands import state_directory
+    from variko_katago_node.pairing.ownership import ExecutionLease
+
+    lease = ExecutionLease(state_directory(control or "local/node.toml"))
+    lease.__enter__()
     watcher = asyncio.create_task(watch_control(control, agent, stop)) if control else None
     try:
         await agent.run(config.connection["endpoint"], token, stop)
@@ -45,6 +57,7 @@ async def run_agent(config, control=None):
         if watcher:
             watcher.cancel()
             await asyncio.gather(watcher, return_exceptions=True)
+        lease.__exit__()
     return {"status": "stopped"}
 
 
@@ -81,10 +94,40 @@ def parser():
     setup.add_argument("--reconfigure", action="store_true")
     setup.add_argument("--credential-stdin", action="store_true")
     setup.add_argument("--host-report")
+    setup.add_argument("--site", help="HTTPS site for browser-confirmed device enrollment")
+    setup.add_argument(
+        "--manual",
+        action="store_true",
+        help="Advanced existing engine/model paths instead of pinned base installation",
+    )
+    setup.add_argument("--backend", choices=["cpu", "cuda"], default="cpu")
     diag = sub.add_parser("doctor")
     diag.add_argument("--config", default="local/node.toml")
     diag.add_argument("--json", action="store_true")
     diag.add_argument("--host-report")
+    diag.add_argument("--state-dir")
+    bindings = sub.add_parser(
+        "bindings", help="Browser enrollment and independent account bindings"
+    )
+    actions = bindings.add_subparsers(dest="binding_action", required=True)
+    for name in ["add", "list", "revoke", "cancel", "verify"]:
+        action = actions.add_parser(name)
+        action.add_argument("--config", default="local/node.toml")
+        action.add_argument("--state-dir")
+        if name == "add":
+            action.add_argument("--site")
+            action.add_argument("--resume")
+            action.add_argument("--no-browser", action="store_true")
+        elif name in {"revoke", "verify"}:
+            action.add_argument("number", type=int)
+            action.add_argument("--offline", action="store_true")
+        elif name == "cancel":
+            action.add_argument("request_id")
+    calibrate = sub.add_parser("calibrate", help="Explicit comparative local configuration tuning")
+    calibrate.add_argument("--config", default="local/node.toml")
+    calibrate.add_argument("--apply", action="store_true")
+    manage = sub.add_parser("manage", help="Console device management")
+    manage.add_argument("--config", default="local/node.toml")
     control = sub.add_parser("control")
     control.add_argument("action", choices=["pause", "resume", "stop"])
     control.add_argument("--config", default="local/node.toml")
@@ -96,15 +139,48 @@ def parser():
     return p
 
 
+def management_menu(config_path):
+    if not sys.stdin.isatty() or not sys.stdout.isatty():
+        raise ConfigError("setup_requires_tty")
+    actions = {
+        "1": ["bindings", "add"],
+        "2": ["bindings", "list"],
+        "3": ["calibrate"],
+        "4": ["doctor"],
+        "5": ["bindings", "revoke"],
+    }
+    while True:
+        print(
+            "1 Connect site / add account binding\n2 List bindings\n3 Full performance tuning\n4 Doctor\n5 Revoke binding\n0 Exit"
+        )
+        try:
+            action = input("Choose: ").strip()
+            if action == "0":
+                return {"status": "menu_closed"}
+            if action not in actions:
+                continue
+            command = list(actions[action])
+            if action == "5":
+                command.append(input("Binding number: ").strip())
+            main([*command, "--config", str(config_path)])
+        except EOFError:
+            return {"status": "menu_closed"}
+
+
 def main(argv=None):
     args = parser().parse_args(argv)
     try:
         if args.command == "check":
-            result = asyncio.run(
-                smoke()
-                if args.smoke
-                else real_check(load_config(args.config), scenario=args.scenario)
-            )
+            if args.smoke:
+                result = asyncio.run(smoke())
+            else:
+                from variko_katago_node.pairing.commands import state_directory
+                from variko_katago_node.pairing.ownership import ExecutionLease
+
+                with ExecutionLease(state_directory(args.config)):
+                    result = asyncio.run(
+                        real_check(load_config(args.config), scenario=args.scenario)
+                    )
         elif args.command == "run":
             result = asyncio.run(run_agent(load_config(args.config), args.config))
         elif args.command == "reference":
@@ -117,6 +193,17 @@ def main(argv=None):
             result = download(args.url, args.destination, args.sha256)
         elif args.command == "doctor":
             result = doctor(args.config, host_report=args.host_report)
+            from pathlib import Path
+
+            from variko_katago_node.pairing.commands import state_directory
+            from variko_katago_node.pairing.store import Store
+
+            directory = Path(args.state_dir or state_directory(args.config))
+            if (directory / "device.json").exists():
+                # Do not instantiate Store: doctor never writes or creates files.
+                store = object.__new__(Store)
+                store.directory, store.path = directory, directory / "device.json"
+                result["bindings"] = store.list_bindings()
             if not args.json:
                 print("Read-only doctor. No engine/benchmark or connection was started.")
         elif args.command == "setup":
@@ -133,7 +220,7 @@ def main(argv=None):
                 )
                 result = {"status": "configured", "real_gpu_verified": False, "observations": facts}
             else:
-                if not sys.stdin.isatty() or not sys.stdout.isatty():
+                if (not sys.stdin.isatty() or not sys.stdout.isatty()) and not args.yes:
                     raise ConfigError("setup_requires_tty")
 
                 def setup_probe():
@@ -147,20 +234,107 @@ def main(argv=None):
                         ),
                     }
 
-                result = asyncio.run(
-                    Wizard(args.config, probe=setup_probe).run(reconfigure=args.reconfigure)
+                if args.manual:
+                    result = asyncio.run(
+                        Wizard(args.config, probe=setup_probe).run(reconfigure=args.reconfigure)
+                    )
+                else:
+                    import os
+
+                    from variko_katago_node.onboarding.quick import QuickSetup
+
+                    result = asyncio.run(
+                        QuickSetup(
+                            args.config,
+                            backend=args.backend,
+                            ask=(lambda _q: "") if args.yes else input,
+                            container=os.environ.get("KATAGO_NODE_CONTEXT") == "container",
+                        ).run(reconfigure=args.reconfigure, site=args.site)
+                    )
+                if (
+                    args.manual
+                    and args.site
+                    and result.get("status") not in {"needs_action", "cancelled"}
+                ):
+                    from variko_katago_node.pairing.commands import add_binding
+
+                    result["pairing"] = asyncio.run(add_binding(args.config, site=args.site))
+        elif args.command == "calibrate":
+            from variko_katago_node.onboarding.calibration import calibrate
+            from variko_katago_node.pairing.commands import state_directory
+            from variko_katago_node.pairing.ownership import ExecutionLease
+
+            with ExecutionLease(state_directory(args.config)):
+
+                def confirm_recommendation(choice):
+                    print(json.dumps({"recommendation": choice}, sort_keys=True))
+                    return (
+                        input("Apply the measured recommendation? yes/no [no]: ").strip().lower()
+                        == "yes"
+                    )
+
+                confirm = (
+                    confirm_recommendation if sys.stdin.isatty() and sys.stdout.isatty() else None
                 )
+                result = asyncio.run(calibrate(args.config, apply=args.apply, confirm=confirm))
+        elif args.command == "manage":
+            result = management_menu(args.config)
+        elif args.command == "bindings":
+            from variko_katago_node.pairing.client import PairingClient
+            from variko_katago_node.pairing.commands import (
+                add_binding,
+                revoke_binding,
+                state_directory,
+            )
+            from variko_katago_node.pairing.store import Store
+
+            directory = args.state_dir or state_directory(args.config)
+            if args.binding_action == "add":
+                result = asyncio.run(
+                    add_binding(
+                        args.config,
+                        site=args.site,
+                        resume=args.resume,
+                        directory=directory,
+                        browser=not args.no_browser,
+                    )
+                )
+            elif args.binding_action == "list":
+                result = {"bindings": Store(directory).list_bindings()}
+            elif args.binding_action == "revoke":
+                result = asyncio.run(revoke_binding(directory, args.number, offline=args.offline))
+            elif args.binding_action == "cancel":
+                asyncio.run(PairingClient(Store(directory)).cancel(args.request_id))
+                result = {"stage": "cancelled"}
+            else:
+                from variko_katago_node.pairing.commands import verify_binding
+
+                result = asyncio.run(verify_binding(args.config, directory, args.number))
         if result is not None:
             print(json.dumps(result, sort_keys=True))
         if isinstance(result, dict) and result.get("status") == "needs_action":
             return 2
+        if isinstance(result, dict) and result.get("status") == "site_setup_pending":
+            return 3
+        if (
+            args.command == "bindings"
+            and args.binding_action in {"add", "verify"}
+            and result.get("stage") != "verified"
+        ):
+            return (
+                2
+                if result.get("stage")
+                in {"denied", "expired", "cancelled", "revoked", "authorization_denied"}
+                else 3
+            )
         return 0
-    except (ConfigError, EngineError, AuthenticationError, ArtifactError) as exc:
+    except (ConfigError, EngineError, AuthenticationError, ArtifactError, PairingError) as exc:
         print(
             json.dumps(
                 {
                     "status": "needs_action",
                     "error": str(exc),
+                    "stage": getattr(exc, "stage", "configuration"),
                     "remedy": "Run variko-katago-node doctor; configure with variko-katago-node setup",
                 }
             )
