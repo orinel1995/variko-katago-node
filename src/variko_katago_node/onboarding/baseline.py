@@ -11,7 +11,7 @@ from importlib.resources import files
 from pathlib import Path, PurePosixPath
 
 from variko_katago_node.config import EngineConfig
-from variko_katago_node.onboarding.artifacts import download
+from variko_katago_node.onboarding.artifacts import ArtifactError, download
 from variko_katago_node.pairing.contract import PairingError
 
 
@@ -44,12 +44,21 @@ def engine_config_text(backend, threads=1, batch=8, concurrent=2):
 
 
 class Baseline:
-    def __init__(self, directory, *, catalogue=None, fetch=download):
+    def __init__(self, directory, *, catalogue=None, fetch=download, tell=lambda _message: None):
         self.directory = Path(directory).resolve()
         self.catalogue = catalogue or json.loads(
             files("variko_katago_node.onboarding").joinpath("catalogue.json").read_text("utf-8")
         )
         self.fetch = fetch
+        self.tell = tell
+
+    def _download(self, artifact, url, destination, digest):
+        self.tell({"stage": "installing_baseline", "artifact": artifact, "status": "downloading"})
+        try:
+            return self.fetch(url, destination, digest)
+        except ArtifactError as exc:
+            exc.details["artifact"] = artifact
+            raise
 
     def install(self, *, platform_key=None, backend="cpu"):
         platform_key = platform_key or (platform.system().lower() + "-" + backend)
@@ -75,7 +84,7 @@ class Baseline:
             with tempfile.TemporaryDirectory(dir=self.directory, prefix="install-") as temporary:
                 temporary = Path(temporary)
                 archive = temporary / "engine.zip"
-                self.fetch(asset["url"], archive, asset["sha256"])
+                self._download("engine", asset["url"], archive, asset["sha256"])
                 expanded = temporary / "expanded"
                 extract_safe(archive, expanded)
                 source = expanded / asset["executable"]
@@ -98,7 +107,7 @@ class Baseline:
             not model_path.is_file()
             or hashlib.sha256(model_path.read_bytes()).hexdigest() != model["sha256"]
         ):
-            self.fetch(model["url"], model_path, model["sha256"])
+            self._download("model", model["url"], model_path, model["sha256"])
         cfg = self.directory / ("baseline-" + backend + ".cfg")
         if not cfg.exists():
             cfg.write_text(engine_config_text(backend), encoding="utf-8")

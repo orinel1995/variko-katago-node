@@ -40,12 +40,15 @@ def test_baseline_install_pins_artifacts_and_reuses_them(tmp_path):
         assert hashlib.sha256(blobs[url]).hexdigest() == digest
         dest.write_bytes(blobs[url])
 
-    installer = Baseline(tmp_path, catalogue=catalogue, fetch=fetch)
+    messages = []
+    installer = Baseline(tmp_path, catalogue=catalogue, fetch=fetch, tell=messages.append)
     config = installer.install(platform_key="linux-cpu")
     assert config.model_sha256 == catalogue["model"]["sha256"]
     assert config.backend == "cpu"
     assert installer.install(platform_key="linux-cpu") == config
     assert len(calls) == 2
+    assert [message["artifact"] for message in messages] == ["engine", "model"]
+    assert all(message["status"] == "downloading" for message in messages)
 
 
 @pytest.mark.parametrize("name", ["../escape", "/absolute", "C:/host/path"])
@@ -108,3 +111,23 @@ async def test_failed_quick_check_does_not_report_ready_or_replace_previous(tmp_
     ).run(reconfigure=True)
     assert result["status"] == "needs_action"
     assert p.read_bytes() == before
+
+
+async def test_setup_download_failure_names_artifact_and_does_not_claim_checked_profile(tmp_path):
+    from variko_katago_node.onboarding.artifacts import ArtifactError
+
+    messages = []
+
+    async def install():
+        error = ArtifactError("download_failed", reason="http_error", http_status=403)
+        error.details["artifact"] = "model"
+        raise error
+
+    result = await QuickSetup(tmp_path / "node.toml", install=install, tell=messages.append).run()
+    assert result["status"] == "needs_action"
+    assert result["stage"] == "installing_baseline"
+    assert result["details"] == {"reason": "http_error", "http_status": 403, "artifact": "model"}
+    assert "403" in result["remedy"]
+    assert "checked base profile works" not in str(messages)
+    assert any("calibrate" in str(message) for message in messages)
+    assert not (tmp_path / "node.toml").exists()

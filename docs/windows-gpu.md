@@ -2,9 +2,11 @@
 
 Status: planned. Target: Windows 11, NVIDIA GeForce RTX 3060, 12 GB GDDR6.
 The owner now reports Docker Desktop and WSL installed and host doctor prerequisites observed.
-Actual versions, container GPU access and KataGo execution remain unverified. The first setup
-attempt stopped on an absent-image bootstrap bug, now reproduced and fixed locally; target rerun
-is pending. The current development computer is a different machine.
+The next owner-run setup reached the GPU container, with NVIDIA telemetry reporting RTX 3060,
+12288 MiB and driver 617.42. It stopped on the model server's HTTP 403 response to the generic
+Python client; the explicit node User-Agent fix was verified by a real hash-matching model download
+on the development host. WSL/Docker versions and actual KataGo/GPU execution remain unverified.
+The current development computer is a different machine; target setup rerun is pending.
 
 ## Supported deployment path
 
@@ -72,9 +74,9 @@ by itself establish a safe model size, concurrency level, or GPU utilization per
 | Item | Status |
 | --- | --- |
 | OS, GPU and advertised VRAM | Owner-reported |
-| NVIDIA driver and WSL/kernel versions | Not measured |
+| NVIDIA driver and WSL/kernel versions | Driver 617.42 owner-reported; WSL/kernel versions not recorded |
 | Docker Desktop/WSL installation and host doctor readiness | Owner-reported installed/observed; exact versions not recorded |
-| Container GPU smoke | Not run |
+| Container GPU smoke | NVIDIA telemetry owner-reported; compute smoke not run |
 | Agent/KataGo bridge, setup and resource policy | Implemented, synthetic checks pass; real execution/calibration pending |
 
 The runnable operator workflow is in [operator guide](operator-guide.md); execute the exact

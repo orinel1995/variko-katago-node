@@ -335,7 +335,10 @@ def main(argv=None):
                     "status": "needs_action",
                     "error": str(exc),
                     "stage": getattr(exc, "stage", "configuration"),
-                    "remedy": "Run variko-katago-node doctor; configure with variko-katago-node setup",
+                    "details": getattr(exc, "details", {}),
+                    "remedy": exc.remedy
+                    if isinstance(exc, ArtifactError)
+                    else "Run variko-katago-node doctor; configure with variko-katago-node setup",
                 }
             )
         )

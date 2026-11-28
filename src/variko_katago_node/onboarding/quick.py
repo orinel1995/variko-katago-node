@@ -52,7 +52,8 @@ class QuickSetup:
 
         async def default_install():
             return await asyncio.to_thread(
-                Baseline(self.path.resolve().parent / "runtime").install, backend=backend
+                Baseline(self.path.resolve().parent / "runtime", tell=self.tell).install,
+                backend=backend,
             )
 
         self.install = install or default_install
@@ -125,7 +126,7 @@ class QuickSetup:
                     if result["pairing"]["stage"] == "verified"
                     else "site_setup_pending"
                 )
-            self.completion()
+            self.completion(ready=True)
             return result
         except (EOFError, KeyboardInterrupt, asyncio.CancelledError):
             self.completion()
@@ -136,10 +137,13 @@ class QuickSetup:
                 "status": "needs_action",
                 "stage": stage,
                 "error": str(exc),
-                "remedy": "Run doctor; complete the reported stage. Prior configuration is preserved.",
+                "details": getattr(exc, "details", {}),
+                "remedy": exc.remedy
+                if isinstance(exc, ArtifactError)
+                else "Run doctor; complete the reported stage. Prior configuration is preserved.",
             }
 
-    def completion(self):
+    def completion(self, *, ready=False):
         method = (
             "setup.cmd -Calibrate"
             if self.container
@@ -147,7 +151,9 @@ class QuickSetup:
         )
         self.tell(
             {
-                "full_tuning": "Optional; the checked base profile works without it.",
+                "full_tuning": "Optional; the checked base profile works without it."
+                if ready
+                else "Optional later; finish setup and its real check before tuning.",
                 "run_later": method,
                 "menu": "manage -> Full performance tuning",
                 "start": "setup.cmd -Run"

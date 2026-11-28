@@ -4,6 +4,11 @@ Status: locally implemented; device/release decisions pending. Decision register
 
 ## Host setup follow-up, 2026-11-28
 
+- Artifact requests use an explicit node/version User-Agent, not Python's generic default.
+  The official model endpoint returned 403/Cloudflare 1010 to the default and served the same
+  pinned file with the node identity. No alternate model, mirror, TLS exception or digest change
+  is used. Failures expose only reason/status/artifact tags; setup completion does not claim a
+  checked base profile before the short real check succeeds.
 - First-run image inspection uses the existing bounded process probe, which captures stderr
   outside PowerShell's error stream. A missing image must reach the explicit build choice:
   Windows PowerShell 5.1 with `ErrorActionPreference=Stop` otherwise aborts on native stderr even

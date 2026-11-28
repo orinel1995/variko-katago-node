@@ -13,6 +13,16 @@ analysis; no full tuning is required. For a new installation run `setup.cmd` (GP
 are an explicit part of setup, not a system software installation. GPU recipe/actual hardware
 acceptance remains pending; the recipe supplies CUDA/cuDNN libraries but is not measured evidence.
 
+Baseline downloads identify the application with `User-Agent: variko-katago-node/<version>`.
+The public model server rejected Python's generic default client with HTTP 403; the explicit
+application identity was checked against the actual pinned file, including its SHA-256.
+Setup emits `artifact: engine` / `artifact: model` progress. Download failures retain the stable
+`download_failed` code and add allowlisted `details` (reason, optional HTTP status and artifact),
+with a specific remedy. HTTP/DNS/TLS/timeout errors do not expose raw exception text, response
+bodies, URL queries or credentials. Network operations use a 30-second socket timeout; the whole
+download may take longer. Rerun setup after resolving the error; verified artifacts are reused,
+partial files are cleaned up, and an existing configuration is not replaced before a real check.
+
 Native CLI equivalents: `variko-katago-node setup [--site https://site.example.test]`,
 `setup --manual` for the older advanced path, and `setup --yes` for explicit noninteractive managed
 installation. Existing candidate import `setup --from-config ... --yes` remains available.

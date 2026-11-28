@@ -240,3 +240,25 @@ Verification after the image-probe fix: **135 passed in 85.50s** (`python -m pyt
 including 12 bootstrap cases. Ruff check/format, both protocol generators `--check` and
 `git diff --check` passed. The full suite includes synthetic smoke; all physical device/site gates
 remain pending. No Docker image, system package or model was installed on the development host.
+
+## Baseline model download follow-up
+
+- Owner reports the GPU container sees an RTX 3060 with 12288 MiB and driver 617.42. Setup
+  stopped at `installing_baseline` / `download_failed`, before a real engine result. This is
+  operator-reported container visibility, not completed GPU/KataGo acceptance.
+- Public endpoint diagnostics: all four pinned engine URLs returned HTTP 200; their digests
+  matched GitHub release metadata. The pinned model URL returned HTTP 403 (Cloudflare 1010)
+  to Python's default client, and HTTP 206 for a bounded range request with the node User-Agent.
+- Focused tests were observed RED before the request/header and error-reporting fix, then
+  **23 tests passed** across artifact downloads, baseline setup and existing setup regressions.
+  They require no network, model or GPU. HTTP 403, TLS, DNS and timeout classification, redaction,
+  configuration/file preservation, progress and truthful failure completion are covered.
+- Separate opt-in network evidence: the actual pinned model downloaded with the fixed code in
+  20.8s: **97,898,094 bytes**, SHA-256
+  `9d7a6afed8ff5b74894727e156f04f0cd36060a24824892008fbb6e0cba51f1d`.
+  Stored only under ignored `artifacts/network-verification/`. No KataGo process ran; no hardware
+  or site integration gate is closed by this download.
+- Full suite: **141 passed in 74.91s**. Ruff check/format (65 Python files), both protocol
+  generators `--check` and whitespace checks passed. Wheel/source build and artifact audit passed;
+  downloaded weights remain outside distributions. The target must rebuild the node image and
+  rerun setup; real CPU/GPU results, calibration, SSH and Variko integration remain pending.
