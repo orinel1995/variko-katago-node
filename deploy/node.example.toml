@@ -1,0 +1,23 @@
+# Copy into local/node.toml or use setup. Replace paths/hash with verified operator files.
+# These are container paths; native Windows paths must be absolute Windows paths.
+schema_version = 1
+[node]
+id = "home-node"
+[engine]
+executable = "/workspace/local/runtime/katago"
+config = "/workspace/deploy/analysis-gpu.cfg"
+model = "/workspace/local/runtime/model.bin.gz"
+# Placeholder is syntactically valid but WILL fail the explicit integrity check.
+model_sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+backend = "cuda"
+[resources]
+max_concurrent = 2
+max_visits = 200
+max_time = 3
+model = "default"
+human_model = false
+overrides = []
+disabled_fields = []
+[connection]
+mode = "local"
+# For enrollment use setup --reconfigure; credentials are separate owner-protected files.

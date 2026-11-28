@@ -1,0 +1,147 @@
+# Install, configure and operate without a coding assistant
+
+This source distribution contains the agent, protocol corpus, host launcher and synthetic checks.
+It contains no KataGo binary, model, enrollment credential or production address. First validated
+device target: Windows 11/NVIDIA; actual target acceptance is still pending. All initial resource
+profiles are uncalibrated. MIT applies to project source; see [distribution policy](distribution.md).
+
+## Windows host bootstrap (no host Python required)
+
+1. Extract the **whole source distribution** to a local directory. In Command Prompt, Windows
+   Terminal or PowerShell run `setup.cmd` (PowerShell: `.\setup.cmd`). Spaces and Cyrillic paths
+   are covered by fixture tests. Avoid paths containing shell metacharacters such as `%`/`!`.
+2. To inspect without changing anything: `.\setup.cmd -Doctor -Json`. Missing Docker, a stopped
+   daemon, Windows-container mode, missing WSL 2 and missing NVIDIA telemetry have specific remedies.
+   For CPU/synthetic onboarding use `.\setup.cmd -Cpu`. No host Python is needed on this path.
+3. Install/update prerequisites **yourself** using the linked official guides in
+   [Windows preparation](windows-gpu.md); rerun the same command after any required reboot.
+   Bootstrap never installs drivers, WSL, Docker or changes virtualization settings.
+4. Once Docker is available, the launcher asks before building a local Python runtime image. This
+   explicit operation downloads the base image and Python dependencies. No engine/model is fetched.
+   Container build/run is unverified here. A release needs a reviewed base-image digest first.
+5. The console wizard runs in that image and writes `local/node.toml` on the host. Host facts and
+   container facts are displayed separately; neither is a successful real KataGo check. `local/`
+   is protected for the current Windows user before container enrollment writes credentials.
+
+For initial **offline** setup select `normal`, `local`, blank executable, confirm `yes`, then
+`smoke`. This produces usable synthetic local testing with no coordinator and no real-GPU claim.
+Cancel, EOF or failure before confirmation leaves an existing configuration unchanged. Rerun with
+`.\setup.cmd -Reconfigure` to change an existing configuration. Existing settings default to `keep`.
+
+For real work, obtain an operator-selected **KataGo v1.16.5** binary for the intended OS/backend,
+its required runtime libraries, and a compatible model from trusted upstream distribution sources.
+For Linux containers the engine must be a Linux binary. Place them in `local/runtime/`. Check
+upstream licenses and published hashes before using them; the project does not select or bundle
+a model. Start with the supplied `deploy/analysis-cpu.cfg` or `analysis-gpu.cfg`. During setup enter
+container paths such as `/workspace/local/runtime/katago`, the selected `.cfg`, model path and
+expected SHA-256. A mismatched hash fails real checks. For human-model work use a noninteractive
+candidate with `human_model`, `human_model_sha256`, operator-permitted overrides and capabilities.
+
+CUDA engine runtime libraries must match the measured host driver. The default Python image does
+not provide arbitrary CUDA/cuDNN libraries: supply an operator-reviewed runtime image via the
+Dockerfile `PYTHON_IMAGE` build argument or an appropriately linked CPU/CUDA binary. Record all
+digests. Run `doctor` inside the explicitly started GPU container to observe visibility; only
+`check --real-engine` plus device evidence can establish real execution. Follow the acceptance
+steps below before leaving the node unattended.
+
+Enrollment is optional. Choose `coordinator`, provide `wss://...` (or loopback `ws://...` through a
+verified local SSH tunnel) and enter the credential at the hidden prompt. It is stored in a separate
+private file, never in TOML, command arguments or diagnostics. Windows uses an owner-only DACL;
+POSIX uses mode 0600. Prior credential files are retained for rollback and should be removed by
+the operator only after retiring the corresponding `.bak` configuration. Never commit `local/`.
+
+## Native Python distribution (optional alternative)
+
+Python 3.12 is required **only for this native path**. In a local virtual environment:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python -m pip install .
+.\.venv\Scripts\variko-katago-node setup --config local/node.toml
+.\.venv\Scripts\variko-katago-node doctor --json --config local/node.toml
+.\.venv\Scripts\python -m variko_katago_node check --smoke
+```
+
+The wheel installs `variko-katago-node` (and alias `katago-node`); `python -m variko_katago_node`
+is equivalent. A source archive includes host scripts; the wheel contains the agent and protocol.
+
+## Normal start, pause, stop and reconfiguration
+
+Native commands with the environment activated:
+
+```powershell
+variko-katago-node run --config local/node.toml
+variko-katago-node control pause --config local/node.toml
+variko-katago-node control resume --config local/node.toml
+variko-katago-node control stop --config local/node.toml
+variko-katago-node setup --reconfigure --config local/node.toml
+variko-katago-node doctor --json --config local/node.toml
+```
+
+Normal `run` never prompts. Without configuration it exits with the setup command; redirected
+stdin never opens the wizard. Local-only mode uses `check`; persistent `run` needs enrollment.
+Control writes a local mailbox consumed by the running agent, not a terminal engine ACK. Pause
+stops admission and targets active queries; permits remain held until physical completion.
+Ctrl+C and service stop use the same cleanup path. Control files and configuration belong in a
+directory writable only by the node operator. Reconfiguration affects the next run; live pause
+does not rewrite saved settings. Doctor never changes profiles after an environment change.
+
+Container commands after a successful local build:
+
+```powershell
+.\setup.cmd -Run
+docker exec variko-katago-node variko-katago-node doctor --json --config /workspace/local/node.toml
+docker exec variko-katago-node variko-katago-node control pause --config /workspace/local/node.toml
+docker exec variko-katago-node variko-katago-node control resume --config /workspace/local/node.toml
+docker stop --time 15 variko-katago-node
+```
+
+Use `-Cpu -Run` for the CPU path. `deploy/compose.yml` is an alternative service recipe; review
+bind mounts, credentials, engine libraries and user permissions before `docker compose -f
+deploy/compose.yml up -d`. A successful recipe build/start remains a separate device criterion.
+For restart after host reboot configure Docker Desktop startup and the compose restart policy,
+or a native Windows Task Scheduler job for the foreground CLI. Stop the complete task tree.
+
+## Noninteractive configuration and explicit downloads
+
+Prepare a JSON or TOML candidate using `deploy/node.example.toml` (replace the placeholder hash).
+Use the same validator, discovery and atomic writer as the console wizard:
+
+```powershell
+variko-katago-node setup --from-config local/candidate.toml --config local/node.toml --yes
+variko-katago-node setup --from-config local/candidate.toml --config local/node.toml --yes --reconfigure
+```
+
+For enrollment add `--credential-stdin` and pipe the credential from an operator-managed secret
+source (do not put it in shell history). The flag explicitly reads one line; ordinary headless
+startup never reads stdin. You may instead reference an existing protected `token_file` by absolute
+path. Before confirmation a draft is separate from saved settings. Successful saves preserve the
+previous configuration as `.bak`; interrupted temp files are removed.
+
+Model fetch is a separate explicit command, not a setup side effect:
+
+```powershell
+variko-katago-node fetch-model --url https://example.test/operator-selected-model --sha256 <trusted-sha256> --destination local/runtime/model.bin.gz --yes
+```
+
+Replace the synthetic URL with a reviewed public HTTPS source. Size is bounded to 2 GB; incomplete
+or hash-invalid downloads never replace a working artifact. There is no automatic remote telemetry.
+
+Doctor JSON schema version 1 contains allowlisted facts, stage/error codes and remedies. It omits
+private endpoints, credential paths/contents, logs and game records. It does not connect to the
+coordinator, launch an engine, benchmark, download or silently update settings. `unverified`/`unknown`
+are expected when tools, VRAM telemetry or the container are unavailable.
+
+## Explicit real checks and calibration
+
+```powershell
+variko-katago-node check --real-engine --config local/node.toml
+```
+
+This starts the real engine, validates model SHA-256, introspects engine/model and sends synthetic
+positions over a real loopback connection. It never falls back to the fake. Output distinguishes
+requested/accepted/observed work and reasons. With two slots it tests shared execution/cancel;
+with one slot isolation is explicitly untested. The `calibrate` choice in setup reuses this checker
+with <=200 visits, <=3 seconds/position and a 45-second scenario bound; it never raises the local
+concurrency limit or silently saves inferred tuning. It is a starting measurement, not proof of
+desktop responsiveness or a GPU percentage. Complete [device acceptance](device-acceptance.md).

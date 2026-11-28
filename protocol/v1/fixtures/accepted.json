@@ -1,0 +1,15 @@
+{
+  "accepted": {
+    "maxTime": 2,
+    "maxVisits": 30
+  },
+  "attempt_id": "attempt-one",
+  "request_id": "synthetic-one",
+  "requested": {
+    "maxTime": 2,
+    "maxVisits": 30
+  },
+  "session": "synthetic-session",
+  "type": "accepted",
+  "version": "1.0.0"
+}

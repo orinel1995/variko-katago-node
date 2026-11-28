@@ -1,0 +1,13 @@
+{
+  "attempt_id": "attempt-one",
+  "data": {
+    "isDuringSearch": false,
+    "noResults": true,
+    "turnNumber": 0
+  },
+  "request_id": "synthetic-one",
+  "seq": 6,
+  "session": "synthetic-session",
+  "type": "result",
+  "version": "1.0.0"
+}

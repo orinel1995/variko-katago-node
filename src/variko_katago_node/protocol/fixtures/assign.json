@@ -1,0 +1,20 @@
+{
+  "attempt_id": "attempt-one",
+  "budget": {
+    "maxTime": 2,
+    "maxVisits": 30
+  },
+  "lease_seconds": 30,
+  "query": {
+    "boardXSize": 9,
+    "boardYSize": 9,
+    "komi": 7.5,
+    "moves": [],
+    "rules": "chinese"
+  },
+  "request_id": "synthetic-one",
+  "required_outputs": [],
+  "session": "synthetic-session",
+  "type": "assign",
+  "version": "1.0.0"
+}

@@ -1,0 +1,22 @@
+{
+  "accepted": {
+    "maxTime": 2,
+    "maxVisits": 30
+  },
+  "attempt_id": "attempt-one",
+  "observed": {
+    "visits": {
+      "0": 0
+    }
+  },
+  "reason": "cancelled",
+  "request_id": "synthetic-one",
+  "requested": {
+    "maxTime": 2,
+    "maxVisits": 30
+  },
+  "seq": 5,
+  "session": "synthetic-session",
+  "type": "terminated",
+  "version": "1.0.0"
+}

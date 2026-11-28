@@ -1,0 +1,26 @@
+{
+  "node": "0.1.0",
+  "protocol": "1.0.0",
+  "sha256": {
+    "engine-catalogue.json": "8be5a5b1159b82aae28b5a1754202a85dbe128eec02b33718505cf6c381c79e3",
+    "fixtures/accepted.json": "79265758aab6be036e9db7598c7b9df513123b0d209e94451be635167bf0e62e",
+    "fixtures/assign-extension.json": "8ea342949d53a876be8e7bb5d6f36eee54ca47c0c09d610e56d1762706b4c40d",
+    "fixtures/assign.json": "52beb6aa6dddd4b5b420b1a5ff71f66c6bdf19c052d9fcec4eb161ced57d413a",
+    "fixtures/availability.json": "895a54a8532b9a72ad6af910333c6804ebcaf8b4ad5fd29e4b56b2618a486755",
+    "fixtures/cancel.json": "d58f483a38e574081ef8c6259a2a68179b52f175f41994792a4083011eb853fb",
+    "fixtures/cancelling.json": "b2106eaa7eb175d709cfe089693def4b9340b8e90c56bdd61f8de734e1d59487",
+    "fixtures/error.json": "b93bc988ab1116d5e4071fd060926c2246951e129547bc4e867ff3bc678d0f6b",
+    "fixtures/heartbeat.json": "2fdbc388d4cfb60b6fefa368670e64b5998da1db25d8b0b6ec44eabae405e4f6",
+    "fixtures/hello.json": "bd87d9a4f9ad4ffec5e4bd418a9586046b7770158bf73895d2246c7ba329bc2a",
+    "fixtures/progress.json": "86bdefa106065d95bc4a21e4e74bf5bcea6db4668df66dd226652f98190c8074",
+    "fixtures/reconcile.json": "18ea50d83f3be2dabd5ddb2c6eac423a5909e2b9593facbc24da4c17226de84a",
+    "fixtures/rejected.json": "9286625ef68592240cf89a699f10b24dca3b6d5a018d9b1ae411bb6ba300edea",
+    "fixtures/renew.json": "b107ca20610098c6356c93a3f34280034fcf7208a537eb3e1820e73c307a60c2",
+    "fixtures/result-no-results.json": "05965c7f83a539ac2f7249f4b75e80f6ba8230c8036bb328db1b6444748bd375",
+    "fixtures/result.json": "54c56bd1ffd25b5c28a13df60b27b6ecabd93c5981523387c828da18245315cb",
+    "fixtures/terminated.json": "5e5628cf3b647e7444a3c35694c9e2e445522a25db5590859c1877afd9af896d",
+    "fixtures/warning.json": "68bd95cbee9c4c2395cd8b8ced82a71d03551321b1512e25eb53ba75c017a69f",
+    "fixtures/welcome.json": "f65aa1e03450679df628bc770c2394dbe11d36a6413f8ac38518c2e0ed28108a",
+    "schema.json": "12a328c925211c1d2387ab22efcb47dc7c859c6acdf40a38e01020058e1e27d7"
+  }
+}

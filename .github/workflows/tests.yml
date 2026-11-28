@@ -1,0 +1,25 @@
+name: synthetic-conformance
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  tests:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.lock
+      - run: python -m pip install --no-build-isolation -e .
+      - run: python tools/generate_protocol.py --check
+      - run: ruff check src tests tools
+      - run: ruff format --check src tests tools
+      - run: python -m pytest -q tests
+      - run: python -m variko_katago_node check --smoke
+      - run: python -m build --no-isolation
+      - run: python tools/review_artifacts.py
+      - run: git diff --check

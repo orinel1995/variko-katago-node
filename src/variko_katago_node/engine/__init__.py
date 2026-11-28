@@ -1,0 +1,341 @@
+"""One warm JSON analysis subprocess, correlated multi-position query owners."""
+
+import asyncio
+import copy
+import json
+import os
+import subprocess
+import uuid
+from dataclasses import dataclass, field
+
+from variko_katago_node.engine.process import ProcessTree, kill_tree
+from variko_katago_node.protocol import MAX_MESSAGE_BYTES, validate_query
+
+
+class EngineError(RuntimeError):
+    pass
+
+
+def _invalid_constant(_value):
+    raise ValueError("non_finite_engine_output")
+
+
+@dataclass
+class Outcome:
+    reason: str
+    positions: dict
+    observed: dict
+    pid: int
+
+
+@dataclass
+class Query:
+    engine: "Engine"
+    id: str
+    turns: set
+    budget: dict
+    done: asyncio.Future
+    events: asyncio.Queue = field(default_factory=lambda: asyncio.Queue(maxsize=128))
+    positions: dict = field(default_factory=dict)
+    reason: str | None = None
+    timer: asyncio.Task | None = None
+    cancel_timer: asyncio.Task | None = None
+
+    async def wait(self):
+        return await asyncio.shield(self.done)
+
+    async def cancel(self, reason="cancelled"):
+        if self.done.done() or self.reason is not None:
+            return
+        self.reason = reason  # Fence result authority before the first await.
+        self.cancel_timer = asyncio.create_task(self.engine._cancel_deadline(self))
+        try:
+            await self.engine._write(
+                {"id": uuid.uuid4().hex, "action": "terminate", "terminateId": self.id}
+            )
+        except EngineError:
+            self.engine._fail()
+
+    def emit(self, kind, data):
+        if kind in {"progress", "warning"} and self.events.qsize() >= 64:
+            return
+        self.events.put_nowait({"kind": kind, "data": data})
+
+
+class Engine:
+    def __init__(self, command, *, startup_timeout=10, stop_timeout=2):
+        self.command = list(command)
+        self.startup_timeout = startup_timeout
+        self.stop_timeout = stop_timeout
+        self.process = None
+        self.tree = None
+        self.tasks = []
+        self.active = {}
+        self.actions = {}
+        self.identity = {}
+        self.ready = False
+        self.closing = False
+        self._write_lock = asyncio.Lock()
+        self._failure = None
+
+    @property
+    def pid(self):
+        return self.process.pid if self.process else None
+
+    async def __aenter__(self):
+        await self.start()
+        return self
+
+    async def __aexit__(self, *exc):
+        await self.close()
+
+    async def start(self):
+        if self.process is not None:
+            raise EngineError("already_started")
+        kwargs = (
+            {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
+            if os.name == "nt"
+            else {"start_new_session": True}
+        )
+        try:
+            self.process = await asyncio.create_subprocess_exec(
+                *self.command,
+                stdin=asyncio.subprocess.PIPE,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+                limit=MAX_MESSAGE_BYTES + 1,
+                **kwargs,
+            )
+            self.tree = ProcessTree(self.process.pid)
+            self.tasks = [
+                asyncio.create_task(self._read()),
+                asyncio.create_task(self._stderr()),
+                asyncio.create_task(self._monitor()),
+            ]
+            version = await self._action("query_version")
+            models = await self._action("query_models")
+            if version.get("version", "").lstrip("v") != "1.16.5" or not models.get("models"):
+                raise EngineError("unsupported_engine_or_missing_model")
+            self.identity = {
+                "version": version["version"],
+                "git_hash": version.get("git_hash"),
+                "models": models["models"],
+            }
+            self.ready = True
+        except (OSError, EngineError, TimeoutError, asyncio.CancelledError):
+            await self.close()
+            raise EngineError("engine_startup_failed") from None
+
+    async def _write(self, data):
+        try:
+            raw = json.dumps(data, separators=(",", ":"), allow_nan=False).encode() + b"\n"
+            if len(raw) > MAX_MESSAGE_BYTES:
+                raise EngineError("engine_input_too_large")
+            async with self._write_lock:
+                self.process.stdin.write(raw)
+                await asyncio.wait_for(self.process.stdin.drain(), self.startup_timeout)
+        except (OSError, AttributeError, TimeoutError):
+            raise EngineError("engine_input_lost") from None
+
+    async def _action(self, action):
+        identity = uuid.uuid4().hex
+        future = asyncio.get_running_loop().create_future()
+        self.actions[identity] = future
+        try:
+            await self._write({"id": identity, "action": action})
+            return await asyncio.wait_for(future, self.startup_timeout)
+        finally:
+            self.actions.pop(identity, None)
+
+    async def submit(self, query, budget):
+        validate_query(query)
+        if not self.ready or self.closing:
+            raise EngineError("engine_not_ready")
+        identity = uuid.uuid4().hex
+        handle = Query(
+            self,
+            identity,
+            set(query.get("analyzeTurns", [len(query["moves"])])),
+            copy.deepcopy(budget),
+            asyncio.get_running_loop().create_future(),
+        )
+        self.active[identity] = handle
+        data = copy.deepcopy(query)
+        data.update(id=identity, maxVisits=budget["maxVisits"])
+        data.setdefault("overrideSettings", {})["maxTime"] = budget["maxTime"]
+        write_task = asyncio.create_task(self._write(data))
+        try:
+            await asyncio.shield(write_task)
+            handle.timer = asyncio.create_task(self._deadline(handle))
+        except asyncio.CancelledError:
+            # A cancelled caller may have already written to the pipe. Complete the
+            # bounded write, then stop the target before returning its local permit.
+            try:
+                await write_task
+                await handle.cancel("cancelled")
+            except EngineError:
+                self._fail()
+            await handle.wait()
+            raise
+        except EngineError:
+            self._fail()
+        return handle
+
+    async def _deadline(self, handle):
+        await asyncio.sleep(handle.budget["maxTime"] * len(handle.turns))
+        await handle.cancel("timeout")
+
+    async def _cancel_deadline(self, handle):
+        await asyncio.sleep(self.stop_timeout)
+        if not handle.done.done():
+            self._fail()  # Unresponsive termination is process failure, not ordinary cancel.
+
+    async def _read(self):
+        try:
+            while line := await self.process.stdout.readline():
+                if len(line) > MAX_MESSAGE_BYTES:
+                    raise ValueError
+                data = json.loads(line, parse_constant=_invalid_constant)
+                if not isinstance(data, dict):
+                    raise ValueError
+                identity = data.get("id")
+                if identity is not None and not isinstance(identity, str):
+                    raise ValueError("invalid_engine_identity")
+                if identity in self.actions:
+                    future = self.actions[identity]
+                    if not future.done():
+                        future.set_result(data)
+                    continue
+                handle = self.active.get(identity)
+                if handle is None:
+                    if "error" in data and identity is None:
+                        raise ValueError
+                    continue  # ACKs, duplicate finals and stale query identities.
+                if "error" in data:
+                    handle.reason = handle.reason or "engine_error"
+                    handle.emit("error", {"code": "engine_query_error"})
+                    self._finish(handle)
+                elif "warning" in data:
+                    handle.emit("warning", {"code": "semantic_warning"})
+                    await handle.cancel("semantic_warning")
+                else:
+                    turn = data.get("turnNumber")
+                    if type(turn) is not int or turn not in handle.turns:
+                        raise ValueError
+                    if not data.get("noResults"):
+                        root = data.get("rootInfo")
+                        if (
+                            not isinstance(root, dict)
+                            or type(root.get("visits")) is not int
+                            or root["visits"] < 0
+                            or not isinstance(data.get("moveInfos"), list)
+                            or any(not isinstance(move, dict) for move in data.get("moveInfos", []))
+                        ):
+                            raise ValueError("invalid_engine_result")
+                    if turn in handle.positions:
+                        continue
+                    if data.get("isDuringSearch") is True:
+                        if handle.reason is None:
+                            handle.emit("progress", data)
+                    elif data.get("isDuringSearch") is False:
+                        handle.positions[turn] = data
+                        if handle.reason is None:
+                            handle.emit("result", data)
+                        if len(handle.positions) == len(handle.turns):
+                            self._finish(handle)
+                    else:
+                        raise ValueError
+            if not self.closing or self.active:
+                self._fail()
+        except (
+            ValueError,
+            TypeError,
+            UnicodeError,
+            RecursionError,
+            OSError,
+            asyncio.LimitOverrunError,
+        ):
+            self._fail()
+
+    async def _stderr(self):
+        # Drain bounded chunks; do not expose engine paths, request bodies or stderr secrets.
+        try:
+            while await self.process.stderr.read(4096):
+                pass
+        except OSError:
+            self._fail()
+
+    async def _monitor(self):
+        while self.process.returncode is None:  # noqa: ASYNC110 - wait() can retain inherited pipes
+            await asyncio.sleep(0.01)
+        if not self.closing or self.active:
+            self._fail()
+
+    def _finish(self, handle, reason=None):
+        if handle.done.done():
+            return
+        self.active.pop(handle.id, None)
+        for timer in [handle.timer, handle.cancel_timer]:
+            if timer is not None and timer is not asyncio.current_task():
+                timer.cancel()
+        observed = {
+            "visits": {
+                str(t): p.get("rootInfo", {}).get("visits", 0) for t, p in handle.positions.items()
+            }
+        }
+        final_reason = (
+            handle.reason
+            or reason
+            or (
+                "no_results"
+                if any(p.get("noResults") for p in handle.positions.values())
+                else "completed"
+            )
+        )
+        handle.done.set_result(
+            Outcome(final_reason, copy.deepcopy(handle.positions), observed, self.pid)
+        )
+
+    def _fail(self):
+        self.ready = False
+        if self._failure is None:
+            self._failure = asyncio.create_task(self._recover_failure())
+
+    async def _recover_failure(self):
+        await kill_tree(self.process, self.tree)
+        for future in self.actions.values():
+            if not future.done():
+                future.set_exception(EngineError("engine_lost"))
+        for handle in list(self.active.values()):
+            self._finish(handle, "engine_lost")
+
+    async def close(self):
+        self.closing = True
+        self.ready = False
+        for handle in list(self.active.values()):
+            await handle.cancel("shutdown")
+        if self.active:
+            try:
+                await asyncio.wait_for(
+                    asyncio.gather(*(h.wait() for h in list(self.active.values()))),
+                    self.stop_timeout,
+                )
+            except TimeoutError:
+                await kill_tree(self.process, self.tree)
+                for handle in list(self.active.values()):
+                    self._finish(handle, "shutdown")
+        if self.process:
+            if self.process.stdin:
+                self.process.stdin.close()
+            try:
+                await asyncio.wait_for(self.process.wait(), self.stop_timeout)
+            except TimeoutError:
+                await kill_tree(self.process, self.tree)
+        if self._failure:
+            await self._failure
+        for task in self.tasks:
+            if not task.done():
+                task.cancel()
+        await asyncio.gather(*self.tasks, return_exceptions=True)
+        if self.tree:
+            self.tree.close()

@@ -1,0 +1,369 @@
+"""Generate distributable contract copies; --check detects source/package drift."""
+
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def obj(properties, required=()):
+    return {
+        "type": "object",
+        "properties": properties,
+        "required": list(required),
+        "additionalProperties": False,
+    }
+
+
+def array(items, maximum=4096):
+    return {"type": "array", "items": items, "maxItems": maximum}
+
+
+def build():
+    ident = {"type": "string", "minLength": 1, "maxLength": 128, "pattern": r"^[!-~]+$"}
+    string = {"type": "string", "maxLength": 4096}
+    number = {"type": "number"}
+    positive = {"type": "number", "exclusiveMinimum": 0, "maximum": 3600}
+    integer = {"type": "integer", "minimum": 1, "maximum": 2_000_000_000}
+    boolean = {"type": "boolean"}
+    player = {"enum": ["B", "W"]}
+    point = {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 16,
+        "pattern": r"^(pass|[A-HJ-Z][A-HJ-Z]?[1-9][0-9]?|\([0-9]+,[0-9]+\))$",
+    }
+    move = {
+        "type": "array",
+        "prefixItems": [player, point],
+        "items": False,
+        "minItems": 2,
+        "maxItems": 2,
+    }
+    restrict = array(
+        obj(
+            {"player": player, "moves": array(point), "untilDepth": integer},
+            ["player", "moves", "untilDepth"],
+        )
+    )
+    overrides = {
+        k: number
+        for k in [
+            "cpuctExploration",
+            "winLossUtilityFactor",
+            "staticScoreUtilityFactor",
+            "dynamicScoreUtilityFactor",
+            "playoutDoublingAdvantage",
+            "wideRootNoise",
+            "humanSLRootExploreProbWeightless",
+            "humanSLRootExploreProbWeightful",
+            "humanSLPlaExploreProbWeightless",
+            "humanSLPlaExploreProbWeightful",
+            "humanSLOppExploreProbWeightless",
+            "humanSLOppExploreProbWeightful",
+            "humanSLCpuctPermanent",
+            "humanSLCpuctExploration",
+            "subtreeValueBiasFactor",
+        ]
+    }
+    overrides.update(
+        {
+            k: boolean
+            for k in ["ignorePreRootHistory", "antiMirror", "useUncertainty", "useNoisePruning"]
+        }
+    )
+    overrides.update(
+        humanSLProfile=string,
+        rootNumSymmetriesToSample={"type": "integer", "minimum": 1, "maximum": 8},
+    )
+    query = {
+        "moves": array(move),
+        "initialStones": array(move, 361),
+        "initialPlayer": player,
+        "rules": {"oneOf": [string, {"type": "object", "maxProperties": 32}]},
+        "komi": {"type": "number", "minimum": -150, "maximum": 150, "multipleOf": 0.5},
+        "whiteHandicapBonus": {"enum": ["0", "N", "N-1", 0]},
+        "boardXSize": {"type": "integer", "minimum": 2, "maximum": 19},
+        "boardYSize": {"type": "integer", "minimum": 2, "maximum": 19},
+        "analyzeTurns": {
+            **array({"type": "integer", "minimum": 0}, 64),
+            "minItems": 1,
+            "uniqueItems": True,
+        },
+        "rootPolicyTemperature": {"type": "number", "exclusiveMinimum": 0},
+        "rootFpuReductionMax": {"type": "number", "minimum": 0},
+        "analysisPVLen": {"type": "integer", "minimum": 0, "maximum": 1000},
+        "reportDuringSearchEvery": {"type": "number", "minimum": 0.05, "maximum": 3600},
+        "avoidMoves": restrict,
+        "allowMoves": {**restrict, "maxItems": 1},
+        "overrideSettings": obj(overrides),
+        "priority": {"type": "integer"},
+        "priorities": array({"type": "integer"}, 64),
+    }
+    for key in [
+        "includeOwnership",
+        "includeOwnershipStdev",
+        "includeMovesOwnership",
+        "includeMovesOwnershipStdev",
+        "includePolicy",
+        "includePVVisits",
+        "includeNoResultValue",
+    ]:
+        query[key] = boolean
+    query_schema = obj(query, ["moves", "rules", "komi", "boardXSize", "boardYSize"])
+    budget = obj({"maxVisits": integer, "maxTime": positive}, ["maxVisits", "maxTime"])
+    opaque = {"type": "object"}
+    common = {
+        "version": {"const": "1.0.0"},
+        "type": string,
+        "session": ident,
+        "extensions": {"type": "object", "maxProperties": 16},
+    }
+    attempt = {"request_id": ident, "attempt_id": ident}
+    specs = {
+        "hello": (
+            {"node_id": ident, "capabilities": opaque, "engine": opaque},
+            ["node_id", "capabilities", "engine"],
+        ),
+        "welcome": (
+            {"heartbeat_seconds": positive, "lease_seconds": positive},
+            ["heartbeat_seconds", "lease_seconds"],
+        ),
+        "heartbeat": (
+            {"ready": boolean, "active": {"type": "integer", "minimum": 0}},
+            ["ready", "active"],
+        ),
+        "availability": (
+            {"ready": boolean, "slots": {"type": "integer", "minimum": 0}},
+            ["ready", "slots"],
+        ),
+        "assign": (
+            {
+                **attempt,
+                "query": query_schema,
+                "budget": budget,
+                "lease_seconds": positive,
+                "required_outputs": array(string, 64),
+                "model": ident,
+            },
+            [*attempt, "query", "budget", "lease_seconds", "required_outputs"],
+        ),
+        "accepted": (
+            {**attempt, "requested": budget, "accepted": budget},
+            [*attempt, "requested", "accepted"],
+        ),
+        "rejected": ({**attempt, "reason": string}, [*attempt, "reason"]),
+        "cancel": (attempt, list(attempt)),
+        "cancelling": ({**attempt, "reason": string}, [*attempt, "reason"]),
+        "renew": (
+            {**attempt, "lease_seconds": positive, "seq": integer},
+            [*attempt, "lease_seconds", "seq"],
+        ),
+        "progress": ({**attempt, "seq": integer, "data": opaque}, [*attempt, "seq", "data"]),
+        "warning": ({**attempt, "seq": integer, "code": string}, [*attempt, "seq", "code"]),
+        "result": ({**attempt, "seq": integer, "data": opaque}, [*attempt, "seq", "data"]),
+        "terminated": (
+            {
+                **attempt,
+                "seq": integer,
+                "reason": string,
+                "observed": opaque,
+                "requested": budget,
+                "accepted": budget,
+            },
+            [*attempt, "seq", "reason", "observed", "requested", "accepted"],
+        ),
+        "error": ({**attempt, "seq": integer, "code": string}, [*attempt, "seq", "code"]),
+        "reconcile": ({"active": array(obj(attempt, attempt), 64)}, ["active"]),
+    }
+    schema = {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$id": "urn:variko-katago-node:1.0.0",
+        "$defs": {"query": query_schema},
+        "oneOf": [
+            obj(
+                {**common, **props, "type": {"const": kind}},
+                ["version", "type", "session", *required],
+            )
+            for kind, (props, required) in specs.items()
+        ],
+    }
+    commands = {
+        "analysis": {"exposure": "request", "note": "Validated semantics; budget injected locally"},
+        "query_version": {
+            "exposure": "introspection",
+            "fields": ["id", "action"],
+            "outputs": ["version", "git_hash"],
+        },
+        "query_models": {
+            "exposure": "introspection",
+            "fields": ["id", "action"],
+            "outputs": ["models"],
+        },
+        "terminate": {
+            "exposure": "bridge",
+            "fields": ["id", "action", "terminateId", "turnNumbers"],
+        },
+        "clear_cache": {
+            "exposure": "operator",
+            "fields": ["id", "action"],
+            "note": "Global cache operation; never request scoped",
+        },
+        "terminate_all": {
+            "exposure": "operator",
+            "fields": ["id", "action", "turnNumbers"],
+            "note": "Global operation; never ordinary request cancellation",
+        },
+    }
+    catalogue = {
+        "baseline": "1.16.5",
+        "source": "https://github.com/lightvector/KataGo/blob/v1.16.5/docs/Analysis_Engine.md",
+        "commands": commands,
+        "query_fields": {
+            **{k: "semantic (requires matching operator/model capability)" for k in query},
+            "id": "bridge-owned correlation",
+            "maxVisits": "separate desired budget; locally capped",
+        },
+        "override_fields": overrides,
+        "override_policy": "Documented search overrides are opt-in operator capabilities. "
+        "Other config keys are rejected; resource keys never pass through. GTP-only "
+        "chosenMoveTemperature*, humanSLChosenMovePiklLambda are not analysis options.",
+        "response_fields": "id isDuringSearch turnNumber moveInfos rootInfo ownership "
+        "ownershipStdev policy humanPolicy warning error field noResults".split(),
+        "move_fields": "move visits edgeVisits winrate scoreMean scoreStdev scoreLead "
+        "scoreSelfplay prior noResultValue humanPrior utility lcb utilityLcb weight edgeWeight "
+        "order playSelectionValue isSymmetryOf pv pvVisits pvEdgeVisits ownership ownershipStdev".split(),
+        "root_fields": "winrate scoreLead scoreSelfplay scoreStdev lcb utility visits thisHash symHash "
+        "currentPlayer rawWinrate rawLead rawScoreSelfplay rawScoreSelfplayStdev rawNoResultProb "
+        "rawStWrError rawStScoreError rawVarTimeLeft humanWinrate humanScoreMean humanScoreStdev "
+        "humanStWrError humanStScoreError".split(),
+        "model_fields": "name internalName maxBatchSize usesHumanSLProfile version usingFP16".split(),
+        "response_policy": "Preserve all output fields, including unknown future fields. "
+        "Model/rules warnings fail the attempt to prevent semantic substitution.",
+    }
+    return {"schema.json": schema, "engine-catalogue.json": catalogue}
+
+
+def main():
+    check = "--check" in sys.argv
+    files = build()
+    blobs = {
+        name: (json.dumps(value, indent=2, sort_keys=True) + "\n").encode()
+        for name, value in files.items()
+    }
+    pins = {name: hashlib.sha256(data).hexdigest() for name, data in blobs.items()}
+    for directory in [ROOT / "protocol/v1", ROOT / "src/variko_katago_node/protocol"]:
+        directory.mkdir(parents=True, exist_ok=True)
+        for name, data in blobs.items():
+            path = directory / name
+            if check:
+                if not path.exists() or path.read_bytes() != data:
+                    raise SystemExit(f"Protocol drift: {path.relative_to(ROOT)}")
+            else:
+                path.write_bytes(data)
+    sample_budget = {"maxVisits": 30, "maxTime": 2}
+    identity = {"request_id": "synthetic-one", "attempt_id": "attempt-one"}
+    samples = {
+        "hello": {
+            "node_id": "synthetic-node",
+            "capabilities": {"operation": "analysis"},
+            "engine": {"version": "1.16.5", "models": [{"name": "SYNTHETIC"}]},
+        },
+        "welcome": {"heartbeat_seconds": 10, "lease_seconds": 30},
+        "heartbeat": {"ready": True, "active": 0},
+        "availability": {"ready": True, "slots": 2},
+        "assign": {
+            **identity,
+            "query": {
+                "moves": [],
+                "rules": "chinese",
+                "komi": 7.5,
+                "boardXSize": 9,
+                "boardYSize": 9,
+            },
+            "budget": sample_budget,
+            "lease_seconds": 30,
+            "required_outputs": [],
+        },
+        "accepted": {**identity, "requested": sample_budget, "accepted": sample_budget},
+        "rejected": {**identity, "reason": "busy"},
+        "cancel": identity,
+        "cancelling": {**identity, "reason": "cancelled"},
+        "renew": {**identity, "seq": 1, "lease_seconds": 30},
+        "progress": {**identity, "seq": 1, "data": {"turnNumber": 0, "isDuringSearch": True}},
+        "result": {
+            **identity,
+            "seq": 2,
+            "data": {"turnNumber": 0, "isDuringSearch": False, "rootInfo": {"visits": 30}},
+        },
+        "warning": {**identity, "seq": 3, "code": "semantic_warning"},
+        "error": {**identity, "seq": 4, "code": "engine_error"},
+        "terminated": {
+            **identity,
+            "seq": 5,
+            "reason": "cancelled",
+            "requested": sample_budget,
+            "accepted": sample_budget,
+            "observed": {"visits": {"0": 0}},
+        },
+        "reconcile": {"active": []},
+        "assign-extension": {
+            **identity,
+            "query": {
+                "moves": [["B", "C3"]],
+                "rules": "chinese",
+                "komi": 7.5,
+                "boardXSize": 9,
+                "boardYSize": 9,
+                "analyzeTurns": [0, 1],
+                "includePolicy": True,
+            },
+            "budget": sample_budget,
+            "lease_seconds": 30,
+            "required_outputs": ["policy"],
+            "extensions": {"example.org/trace": "synthetic"},
+        },
+        "result-no-results": {
+            **identity,
+            "seq": 6,
+            "data": {"turnNumber": 0, "isDuringSearch": False, "noResults": True},
+        },
+    }
+    fixture_dir = ROOT / "protocol/v1/fixtures"
+    fixture_dir.mkdir(parents=True, exist_ok=True)
+    for name, value in samples.items():
+        kind = name.split("-")[0]
+        content = (
+            json.dumps(
+                {"version": "1.0.0", "session": "synthetic-session", "type": kind, **value},
+                indent=2,
+                sort_keys=True,
+            )
+            + "\n"
+        ).encode()
+        pins["fixtures/" + name + ".json"] = hashlib.sha256(content).hexdigest()
+        for directory in [fixture_dir, ROOT / "src/variko_katago_node/protocol/fixtures"]:
+            directory.mkdir(parents=True, exist_ok=True)
+            path = directory / (name + ".json")
+            if check:
+                if not path.exists() or path.read_bytes() != content:
+                    raise SystemExit("Protocol fixture drift: " + name)
+            else:
+                path.write_bytes(content)
+    pin_bytes = (
+        json.dumps({"protocol": "1.0.0", "node": "0.1.0", "sha256": pins}, indent=2, sort_keys=True)
+        + "\n"
+    ).encode()
+    for directory in [ROOT / "protocol/v1", ROOT / "src/variko_katago_node/protocol"]:
+        path = directory / "pins.json"
+        if check:
+            if not path.exists() or path.read_bytes() != pin_bytes:
+                raise SystemExit("Protocol pin drift")
+        else:
+            path.write_bytes(pin_bytes)
+
+
+if __name__ == "__main__":
+    main()

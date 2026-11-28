@@ -1,0 +1,7 @@
+{
+  "attempt_id": "attempt-one",
+  "request_id": "synthetic-one",
+  "session": "synthetic-session",
+  "type": "cancel",
+  "version": "1.0.0"
+}

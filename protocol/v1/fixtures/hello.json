@@ -1,0 +1,17 @@
+{
+  "capabilities": {
+    "operation": "analysis"
+  },
+  "engine": {
+    "models": [
+      {
+        "name": "SYNTHETIC"
+      }
+    ],
+    "version": "1.16.5"
+  },
+  "node_id": "synthetic-node",
+  "session": "synthetic-session",
+  "type": "hello",
+  "version": "1.0.0"
+}

@@ -1,0 +1,9 @@
+{
+  "attempt_id": "attempt-one",
+  "code": "engine_error",
+  "request_id": "synthetic-one",
+  "seq": 4,
+  "session": "synthetic-session",
+  "type": "error",
+  "version": "1.0.0"
+}

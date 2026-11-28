@@ -1,0 +1,8 @@
+{
+  "attempt_id": "attempt-one",
+  "reason": "busy",
+  "request_id": "synthetic-one",
+  "session": "synthetic-session",
+  "type": "rejected",
+  "version": "1.0.0"
+}

@@ -1,0 +1,29 @@
+import hashlib
+import json
+import subprocess
+import sys
+from importlib.resources import files
+from pathlib import Path
+
+
+def test_protocol_snapshots_and_release_pins_do_not_drift():
+    result = subprocess.run(
+        [sys.executable, "tools/generate_protocol.py", "--check"], capture_output=True, text=True
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    pins = json.loads(Path("protocol/v1/pins.json").read_text())
+    assert pins["protocol"] == "1.0.0"
+    for name, digest in pins["sha256"].items():
+        assert hashlib.sha256(Path("protocol/v1", name).read_bytes()).hexdigest() == digest
+        packaged = files("variko_katago_node.protocol").joinpath(name).read_bytes()
+        assert hashlib.sha256(packaged).hexdigest() == digest
+    assert len(pins["sha256"]) >= 20
+
+
+def test_source_distribution_has_explicit_public_surface():
+    manifest = Path("MANIFEST.in").read_text()
+    assert "setup.cmd" in manifest
+    assert "recursive-include protocol" in manifest
+    assert "recursive-include deploy" in manifest
+    assert Path(".github/workflows/tests.yml").is_file()
+    assert Path("requirements.lock").is_file()

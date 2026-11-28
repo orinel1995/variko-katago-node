@@ -1,0 +1,7 @@
+{
+  "heartbeat_seconds": 10,
+  "lease_seconds": 30,
+  "session": "synthetic-session",
+  "type": "welcome",
+  "version": "1.0.0"
+}

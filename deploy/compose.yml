@@ -1,0 +1,23 @@
+# Recipe only; image and GPU acceptance remain pending on the target.
+services:
+  node:
+    image: variko-katago-node:local
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    init: true
+    restart: unless-stopped
+    working_dir: /workspace
+    volumes:
+      - ../local:/workspace/local
+      - ./analysis-gpu.cfg:/workspace/deploy/analysis-gpu.cfg:ro
+    command: [run, --config, /workspace/local/node.toml]
+    stop_grace_period: 15s
+    # CPU path: omit this reservation and configure a CPU engine/cfg.
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

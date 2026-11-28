@@ -1,0 +1,230 @@
+{
+  "baseline": "1.16.5",
+  "commands": {
+    "analysis": {
+      "exposure": "request",
+      "note": "Validated semantics; budget injected locally"
+    },
+    "clear_cache": {
+      "exposure": "operator",
+      "fields": [
+        "id",
+        "action"
+      ],
+      "note": "Global cache operation; never request scoped"
+    },
+    "query_models": {
+      "exposure": "introspection",
+      "fields": [
+        "id",
+        "action"
+      ],
+      "outputs": [
+        "models"
+      ]
+    },
+    "query_version": {
+      "exposure": "introspection",
+      "fields": [
+        "id",
+        "action"
+      ],
+      "outputs": [
+        "version",
+        "git_hash"
+      ]
+    },
+    "terminate": {
+      "exposure": "bridge",
+      "fields": [
+        "id",
+        "action",
+        "terminateId",
+        "turnNumbers"
+      ]
+    },
+    "terminate_all": {
+      "exposure": "operator",
+      "fields": [
+        "id",
+        "action",
+        "turnNumbers"
+      ],
+      "note": "Global operation; never ordinary request cancellation"
+    }
+  },
+  "model_fields": [
+    "name",
+    "internalName",
+    "maxBatchSize",
+    "usesHumanSLProfile",
+    "version",
+    "usingFP16"
+  ],
+  "move_fields": [
+    "move",
+    "visits",
+    "edgeVisits",
+    "winrate",
+    "scoreMean",
+    "scoreStdev",
+    "scoreLead",
+    "scoreSelfplay",
+    "prior",
+    "noResultValue",
+    "humanPrior",
+    "utility",
+    "lcb",
+    "utilityLcb",
+    "weight",
+    "edgeWeight",
+    "order",
+    "playSelectionValue",
+    "isSymmetryOf",
+    "pv",
+    "pvVisits",
+    "pvEdgeVisits",
+    "ownership",
+    "ownershipStdev"
+  ],
+  "override_fields": {
+    "antiMirror": {
+      "type": "boolean"
+    },
+    "cpuctExploration": {
+      "type": "number"
+    },
+    "dynamicScoreUtilityFactor": {
+      "type": "number"
+    },
+    "humanSLCpuctExploration": {
+      "type": "number"
+    },
+    "humanSLCpuctPermanent": {
+      "type": "number"
+    },
+    "humanSLOppExploreProbWeightful": {
+      "type": "number"
+    },
+    "humanSLOppExploreProbWeightless": {
+      "type": "number"
+    },
+    "humanSLPlaExploreProbWeightful": {
+      "type": "number"
+    },
+    "humanSLPlaExploreProbWeightless": {
+      "type": "number"
+    },
+    "humanSLProfile": {
+      "maxLength": 4096,
+      "type": "string"
+    },
+    "humanSLRootExploreProbWeightful": {
+      "type": "number"
+    },
+    "humanSLRootExploreProbWeightless": {
+      "type": "number"
+    },
+    "ignorePreRootHistory": {
+      "type": "boolean"
+    },
+    "playoutDoublingAdvantage": {
+      "type": "number"
+    },
+    "rootNumSymmetriesToSample": {
+      "maximum": 8,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "staticScoreUtilityFactor": {
+      "type": "number"
+    },
+    "subtreeValueBiasFactor": {
+      "type": "number"
+    },
+    "useNoisePruning": {
+      "type": "boolean"
+    },
+    "useUncertainty": {
+      "type": "boolean"
+    },
+    "wideRootNoise": {
+      "type": "number"
+    },
+    "winLossUtilityFactor": {
+      "type": "number"
+    }
+  },
+  "override_policy": "Documented search overrides are opt-in operator capabilities. Other config keys are rejected; resource keys never pass through. GTP-only chosenMoveTemperature*, humanSLChosenMovePiklLambda are not analysis options.",
+  "query_fields": {
+    "allowMoves": "semantic (requires matching operator/model capability)",
+    "analysisPVLen": "semantic (requires matching operator/model capability)",
+    "analyzeTurns": "semantic (requires matching operator/model capability)",
+    "avoidMoves": "semantic (requires matching operator/model capability)",
+    "boardXSize": "semantic (requires matching operator/model capability)",
+    "boardYSize": "semantic (requires matching operator/model capability)",
+    "id": "bridge-owned correlation",
+    "includeMovesOwnership": "semantic (requires matching operator/model capability)",
+    "includeMovesOwnershipStdev": "semantic (requires matching operator/model capability)",
+    "includeNoResultValue": "semantic (requires matching operator/model capability)",
+    "includeOwnership": "semantic (requires matching operator/model capability)",
+    "includeOwnershipStdev": "semantic (requires matching operator/model capability)",
+    "includePVVisits": "semantic (requires matching operator/model capability)",
+    "includePolicy": "semantic (requires matching operator/model capability)",
+    "initialPlayer": "semantic (requires matching operator/model capability)",
+    "initialStones": "semantic (requires matching operator/model capability)",
+    "komi": "semantic (requires matching operator/model capability)",
+    "maxVisits": "separate desired budget; locally capped",
+    "moves": "semantic (requires matching operator/model capability)",
+    "overrideSettings": "semantic (requires matching operator/model capability)",
+    "priorities": "semantic (requires matching operator/model capability)",
+    "priority": "semantic (requires matching operator/model capability)",
+    "reportDuringSearchEvery": "semantic (requires matching operator/model capability)",
+    "rootFpuReductionMax": "semantic (requires matching operator/model capability)",
+    "rootPolicyTemperature": "semantic (requires matching operator/model capability)",
+    "rules": "semantic (requires matching operator/model capability)",
+    "whiteHandicapBonus": "semantic (requires matching operator/model capability)"
+  },
+  "response_fields": [
+    "id",
+    "isDuringSearch",
+    "turnNumber",
+    "moveInfos",
+    "rootInfo",
+    "ownership",
+    "ownershipStdev",
+    "policy",
+    "humanPolicy",
+    "warning",
+    "error",
+    "field",
+    "noResults"
+  ],
+  "response_policy": "Preserve all output fields, including unknown future fields. Model/rules warnings fail the attempt to prevent semantic substitution.",
+  "root_fields": [
+    "winrate",
+    "scoreLead",
+    "scoreSelfplay",
+    "scoreStdev",
+    "lcb",
+    "utility",
+    "visits",
+    "thisHash",
+    "symHash",
+    "currentPlayer",
+    "rawWinrate",
+    "rawLead",
+    "rawScoreSelfplay",
+    "rawScoreSelfplayStdev",
+    "rawNoResultProb",
+    "rawStWrError",
+    "rawStScoreError",
+    "rawVarTimeLeft",
+    "humanWinrate",
+    "humanScoreMean",
+    "humanScoreStdev",
+    "humanStWrError",
+    "humanStScoreError"
+  ],
+  "source": "https://github.com/lightvector/KataGo/blob/v1.16.5/docs/Analysis_Engine.md"
+}

@@ -1,0 +1,35 @@
+{
+  "attempt_id": "attempt-one",
+  "budget": {
+    "maxTime": 2,
+    "maxVisits": 30
+  },
+  "extensions": {
+    "example.org/trace": "synthetic"
+  },
+  "lease_seconds": 30,
+  "query": {
+    "analyzeTurns": [
+      0,
+      1
+    ],
+    "boardXSize": 9,
+    "boardYSize": 9,
+    "includePolicy": true,
+    "komi": 7.5,
+    "moves": [
+      [
+        "B",
+        "C3"
+      ]
+    ],
+    "rules": "chinese"
+  },
+  "request_id": "synthetic-one",
+  "required_outputs": [
+    "policy"
+  ],
+  "session": "synthetic-session",
+  "type": "assign",
+  "version": "1.0.0"
+}
