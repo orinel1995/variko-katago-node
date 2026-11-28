@@ -147,6 +147,17 @@ if (-not $Cpu -and -not $facts.nvidia_visible) {
     }
 }
 $ready = $recommendations.Count -eq 0
+$image = $(if ($Cpu) { 'variko-katago-node:cpu' } else { 'variko-katago-node:gpu' })
+$dockerfile = $(if ($Cpu) { 'deploy/Dockerfile' } else { 'deploy/Dockerfile.gpu' })
+$setupArguments = $(if ($Cpu) { ' -Cpu' } else { '' })
+$nextSteps = @()
+if ($ready) {
+    $buildCommand = "docker.exe build -f $dockerfile -t $image ."
+    $nextSteps = @(
+        @{ action = 'build_container'; title = '1. Build or rebuild the container image'; powershell = $buildCommand; git_bash = $buildCommand },
+        @{ action = 'setup_node'; title = '2. Configure the node and run its short real check'; powershell = ".\setup.cmd$setupArguments"; git_bash = "./setup.sh$setupArguments" }
+    )
+}
 $report = [ordered]@{
     schema_version = 1; context = 'host'
     status = $(if ($ready) { 'host_prerequisites_observed' } else { 'needs_prerequisites' })
@@ -154,11 +165,24 @@ $report = [ordered]@{
     recommendations = @($recommendations)
     remedies = @($remedies)
     rerun = @{ powershell = '.\setup.cmd -Doctor'; git_bash = './setup.sh -Doctor' }
+    next_steps = @($nextSteps)
 }
 if ($Json) { $report | ConvertTo-Json -Depth 6 -Compress }
 else {
     Write-Host 'Variko KataGo Node host bootstrap. No system software is installed automatically.'
     Write-Host "Status: $($report.status)"
+    if ($ready) {
+        Write-Host 'Host prerequisite check passed. The environment is ready to build the node container.'
+        if ($Doctor -or $ProbeFixture) {
+            Write-Host 'Recommended next steps, from the repository root:'
+            foreach ($step in $nextSteps) {
+                Write-Host "$($step.title):"
+                Write-Host "  PowerShell: $($step.powershell)"
+                Write-Host "  Git Bash:   $($step.git_bash)"
+            }
+            Write-Host 'The build command also rebuilds an existing image after repository changes.'
+        }
+    }
     foreach ($remedy in $remedies) {
         Write-Host "[$($remedy.code)] $($remedy.summary)"
         if ($remedy.requires_admin) { Write-Host 'Open the chosen terminal as administrator first.' }
@@ -169,8 +193,10 @@ else {
         Write-Host $remedy.notes
         Write-Host $remedy.documentation
     }
-    Write-Host "Rerun in PowerShell: $($report.rerun.powershell)"
-    Write-Host "Rerun in Git Bash: $($report.rerun.git_bash)"
+    if (-not $ready) {
+        Write-Host "Rerun in PowerShell: $($report.rerun.powershell)"
+        Write-Host "Rerun in Git Bash: $($report.rerun.git_bash)"
+    }
     Write-Host 'Host GPU visibility does not verify container GPU access or KataGo execution.'
 }
 if (-not $ready) { exit 2 }
@@ -179,10 +205,10 @@ if ($Doctor -or $ProbeFixture) { exit 0 }
 Push-Location -LiteralPath $RepoRoot
 $browserJob = $null
 try {
-    $image = $(if ($Cpu) { 'variko-katago-node:cpu' } else { 'variko-katago-node:gpu' })
-    $dockerfile = $(if ($Cpu) { 'deploy/Dockerfile' } else { 'deploy/Dockerfile.gpu' })
-    $null = & docker image inspect $image 2>$null
-    if ($LASTEXITCODE -ne 0) {
+    # A missing image is expected on first run. Capture native stderr outside the
+    # PowerShell error stream so ErrorActionPreference=Stop cannot skip the prompt.
+    $imageInfo = Invoke-ReadProbe 'docker' "image inspect $image"
+    if (-not $imageInfo) {
         $answer = Read-Host 'Build the local Python runtime image (downloads base image/dependencies)? yes/no [no]'
         if ($answer -ne 'yes') { exit 2 }
         & docker build -f $dockerfile -t $image .

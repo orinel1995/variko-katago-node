@@ -8,6 +8,98 @@ import pytest
 pytestmark = pytest.mark.skipif(os.name != "nt", reason="Windows host launcher requires Windows")
 
 
+@pytest.fixture(scope="module")
+def fake_host_tools(tmp_path_factory):
+    """Native stderr reproduces Windows PowerShell's NativeCommandError without Docker."""
+    directory = tmp_path_factory.mktemp("host-tools")
+    source = directory / "tools.cs"
+    source.write_text(
+        r"""
+using System;
+using System.IO;
+class HostTools {
+    static int Main(string[] args) {
+        string name = Path.GetFileNameWithoutExtension(Environment.GetCommandLineArgs()[0]);
+        if (name == "wsl") { Console.WriteLine("WSL version: 2.0.0"); return 0; }
+        if (name == "nvidia-smi") { Console.WriteLine("Fixture GPU, 12288, 999.0"); return 0; }
+        File.AppendAllText(Environment.GetEnvironmentVariable("NODE_TEST_DOCKER_LOG"),
+                           String.Join(" ", args) + Environment.NewLine);
+        if (args[0] == "info") {
+            Console.WriteLine("{\"OSType\":\"linux\",\"KernelVersion\":\"fixture-WSL2\"}");
+            return 0;
+        }
+        if (args[0] == "image") {
+            Console.Error.WriteLine("Error response from daemon: No such image: fixture");
+            return 1;
+        }
+        return 0;
+    }
+}
+""",
+        encoding="utf-8",
+    )
+    env = {
+        **os.environ,
+        "NODE_TEST_SOURCE": str(source),
+        "NODE_TEST_EXE": str(directory / "docker.exe"),
+    }
+    result = subprocess.run(
+        [
+            "powershell.exe",
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            "Add-Type -Path $env:NODE_TEST_SOURCE -OutputAssembly $env:NODE_TEST_EXE -OutputType ConsoleApplication",
+        ],
+        env=env,
+        capture_output=True,
+        timeout=20,
+    )
+    assert result.returncode == 0, result.stderr.decode(errors="replace")
+    for name in ("wsl.exe", "nvidia-smi.exe"):
+        shutil.copyfile(directory / "docker.exe", directory / name)
+    return directory
+
+
+@pytest.mark.parametrize("answer,exit_code", [("no", 2), ("yes", 0)])
+def test_missing_image_stderr_reaches_build_choice(tmp_path, fake_host_tools, answer, exit_code):
+    root = tmp_path / "node"
+    scripts = root / "deploy/windows"
+    scripts.mkdir(parents=True)
+    shutil.copyfile("deploy/windows/bootstrap.ps1", scripts / "bootstrap.ps1")
+    log = tmp_path / "docker-calls.txt"
+    env = {
+        **os.environ,
+        "PATH": str(fake_host_tools) + os.pathsep + os.environ["PATH"],
+        "NODE_TEST_DOCKER_LOG": str(log),
+    }
+    result = subprocess.run(
+        [
+            "powershell.exe",
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            str(scripts / "bootstrap.ps1"),
+            "-Cpu",
+        ],
+        input=(answer + "\n").encode(),
+        env=env,
+        capture_output=True,
+        timeout=20,
+    )
+    assert result.returncode == exit_code, result.stderr.decode(errors="replace")
+    assert b"NativeCommandError" not in result.stderr
+    calls = log.read_text().splitlines()
+    assert "image inspect variko-katago-node:cpu" in calls
+    if answer == "yes":
+        assert "build -f deploy/Dockerfile -t variko-katago-node:cpu ." in calls
+        assert any(line.startswith("run ") for line in calls)
+    else:
+        assert not any(line.startswith(("build ", "run ")) for line in calls)
+        assert not (root / "local").exists()
+
+
 @pytest.mark.parametrize("terminal", ["cmd", "powershell", "gitbash"])
 def test_launcher_missing_prerequisites_with_spaced_unicode_path(tmp_path, terminal):
     root = tmp_path / "node с пробелами"
@@ -65,7 +157,8 @@ def test_launcher_missing_prerequisites_with_spaced_unicode_path(tmp_path, termi
     assert not (root / "local").exists()
 
 
-def test_bootstrap_ready_is_still_unverified_without_launch(tmp_path):
+@pytest.mark.parametrize("cpu", [False, True])
+def test_bootstrap_ready_offers_build_and_setup_without_claiming_gpu(tmp_path, cpu):
     fixture = tmp_path / "facts.json"
     fixture.write_text(
         json.dumps(
@@ -90,6 +183,7 @@ def test_bootstrap_ready_is_still_unverified_without_launch(tmp_path):
             "-Json",
             "-ProbeFixture",
             str(fixture),
+            *(["-Cpu"] if cpu else []),
         ],
         capture_output=True,
         timeout=15,
@@ -98,6 +192,22 @@ def test_bootstrap_ready_is_still_unverified_without_launch(tmp_path):
     report = json.loads(r.stdout.decode("utf-8-sig"))
     assert report["real_gpu_verified"] is False
     assert report["container_gpu"] == "unverified"
+    image = "variko-katago-node:cpu" if cpu else "variko-katago-node:gpu"
+    dockerfile = "deploy/Dockerfile" if cpu else "deploy/Dockerfile.gpu"
+    build, setup = report["next_steps"]
+    assert build["action"] == "build_container"
+    for shell in ("powershell", "git_bash"):
+        assert build[shell] == f"docker.exe build -f {dockerfile} -t {image} ."
+    assert setup["powershell"] == r".\setup.cmd" + (" -Cpu" if cpu else "")
+    assert setup["git_bash"] == "./setup.sh" + (" -Cpu" if cpu else "")
+    human = subprocess.run(
+        [arg for arg in r.args if arg != "-Json"], capture_output=True, timeout=15
+    )
+    text = human.stdout.decode("utf-8-sig")
+    assert human.returncode == 0
+    assert "check passed" in text.lower()
+    assert build["git_bash"] in text and setup["git_bash"] in text
+    assert "Rerun in" not in text
 
 
 def host_report(tmp_path, **changes):
@@ -142,6 +252,7 @@ def test_missing_dependencies_offer_both_shells_without_installing(tmp_path):
     assert "restart" in remedies["wsl_missing"]["notes"].lower()
     assert report["rerun"]["powershell"] == r".\setup.cmd -Doctor"
     assert report["rerun"]["git_bash"] == "./setup.sh -Doctor"
+    assert report["next_steps"] == []
     assert not (tmp_path / "local").exists()
 
 

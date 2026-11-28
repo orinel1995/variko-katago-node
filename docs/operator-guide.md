@@ -73,6 +73,14 @@ displayed only; the operator runs them and accepts installer/UAC prompts. WSL in
 an administrator terminal and may require a restart. A missing `nvidia-smi` does not identify
 which driver should be installed.
 
+A successful host check explicitly says `Host prerequisite check passed` and returns `next_steps`
+for the selected CPU/GPU image: an explicit `docker.exe build ...` and the matching setup launcher
+for each shell. Missing prerequisites return an empty list. Doctor never runs those commands.
+The launcher only auto-builds an absent image tag; a repository update does not replace an existing
+image. Follow [README update instructions](../README.md#обновление-контейнера-после-изменений-репозитория):
+stop an active node, pull fast-forward changes, rebuild the image, smoke/real-check, then create a
+new normal-run container. Bind-mounted `local/` persists. A container restart uses its old image.
+
 1. Extract the **whole source distribution** to a local directory. In Command Prompt, Windows
    Terminal or PowerShell run `setup.cmd` (PowerShell: `.\setup.cmd`). Spaces and Cyrillic paths
    are covered by fixture tests. Avoid paths containing shell metacharacters such as `%`/`!`.

@@ -4,6 +4,15 @@ Status: locally implemented; device/release decisions pending. Decision register
 
 ## Host setup follow-up, 2026-11-28
 
+- First-run image inspection uses the existing bounded process probe, which captures stderr
+  outside PowerShell's error stream. A missing image must reach the explicit build choice:
+  Windows PowerShell 5.1 with `ErrorActionPreference=Stop` otherwise aborts on native stderr even
+  with `2>$null`. Regression runs use native fixture executables, no installed Docker/WSL/GPU.
+- A successful host doctor now provides explicit readiness text and additive `next_steps` for
+  build/setup in both shells, with the CPU/GPU image selection shared with the real launcher.
+  Existing-tag updates use an explicit Docker build; no silent rebuild or container replacement.
+  The operator stops active work and creates a new container after validation. Host `local/` data
+  stays outside the image; KataGo/model updates remain separate from node code updates.
 - The Windows bootstrap remains the single owner of host discovery and recommendations.
   `setup.sh` is a Git Bash argument/path adapter to that bootstrap, with no independent installer.
   Direct Git Bash invocation of a `.cmd` failed for repository paths containing spaces; the

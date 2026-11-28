@@ -43,13 +43,16 @@ CPU and GPU deployments use the same agent implementation.
    проверяется через `nvidia-smi.exe`. Команды установки doctor самостоятельно не выполняет.
    После установки открой консоль заново, запусти Docker Desktop и повтори doctor. Код возврата
    `2` означает, что окружение требует действий; `0` — необходимые признаки окружения обнаружены.
+   При успехе doctor явно пишет `Host prerequisite check passed` и показывает две следующие
+   команды: сборку образа и запуск мастера, отдельно для PowerShell и Git Bash.
 
    Источники: [Docker для Windows](https://docs.docker.com/desktop/setup/install/windows-install/),
    [GPU через WSL 2](https://docs.docker.com/desktop/features/gpu/),
    [команды WSL](https://learn.microsoft.com/en-us/windows/wsl/basic-commands).
 
 2. **Запусти мастер установки.** PowerShell: `.\setup.cmd`; Git Bash: `./setup.sh`.
-   Подтверди сборку образа ответом `yes`. Мастер скачает закреплённые KataGo **1.16.5** и
+   Если образ ещё не собран командой из doctor, подтверди его сборку ответом `yes`.
+   Мастер скачает закреплённые KataGo **1.16.5** и
    **b18-модель**, проверит SHA-256, выполнит короткий настоящий анализ и сохранит
    `local/node.toml`. На вопрос `Connect to a site now?` оставь поле пустым.
    Ожидаемый успешный статус: `locally_ready_disconnected`. Полная калибровка для этого не нужна.
@@ -96,6 +99,35 @@ CPU and GPU deployments use the same agent implementation.
 
 Для CPU-пути добавь `-Cpu`; он использует отдельный CPU-образ и настоящий CPU KataGo.
 Подробности и альтернативный запуск через Python: [operator guide](docs/operator-guide.md).
+
+## Обновление контейнера после изменений репозитория
+
+Launcher собирает образ автоматически только при отсутствии его тега. После `git pull` существующий
+образ нужно **пересобрать явно**. Команды ниже выполняются из корня репозитория и одинаковы
+для PowerShell и Git Bash:
+
+```text
+git pull --ff-only
+docker.exe build -f deploy/Dockerfile.gpu -t variko-katago-node:gpu .
+docker.exe run --rm variko-katago-node:gpu check --smoke
+```
+
+Продолжай к следующей команде только после успешного завершения предыдущей.
+**Точка в конце команды `build` обязательна**: она задаёт текущую папку как контекст сборки.
+Docker использует кэш неизменённых слоёв; изменённый код устанавливается в новый образ.
+См. [правила кэша Docker](https://docs.docker.com/build/cache/invalidation/).
+Для CPU замени Dockerfile на `deploy/Dockerfile`, тег — на `variko-katago-node:cpu`.
+
+Если постоянный узел уже запущен, **перед обновлением** останови его в другой консоли:
+`docker.exe stop --time 15 variko-katago-node` (либо Ctrl+C в консоли запуска), дождись остановки.
+После пересборки повтори настоящий локальный `check --real-engine` из инструкции выше.
+Затем, при наличии привязки к сайту, запусти новый контейнер: Git Bash — `./setup.sh -Run`,
+PowerShell — `.\setup.cmd -Run`. Обычный `docker restart` оставляет контейнер на прежнем образе.
+Для локальных проверок без сайта постоянный `-Run` не требуется.
+
+Конфигурация, привязки и скачанные engine/model находятся в смонтированном каталоге `local/`
+на ПК и сохраняются при пересборке. Повторно проходить мастер настройки не нужно.
+Пересборка обновляет код узла; управление версиями KataGo и пулом моделей остаётся отдельной задачей.
 
 Normal setup downloads the pinned baseline (KataGo 1.16.5 + b18 model) from upstream as an explicit
 part of installation. It does not require full calibration. At completion it always prints how to

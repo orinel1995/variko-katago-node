@@ -222,3 +222,21 @@ Verification: `.venv/Scripts/python -m pytest -q tests` -> **132 passed in 76.09
 public localhost TLS fixture remains the sole intentionally shipped test private key.
 Compute and pairing stay **1.0.0**, with unchanged public/package contract files and pins.
 NODE-T06 real CPU/GPU/WSL/Docker/SSH evidence and NODE-18 real-site integration remain pending.
+
+## Doctor success and first-run image probe follow-up
+
+| Criterion | Local evidence | Device boundary |
+| --- | --- | --- |
+| Successful doctor makes the next action clear | CPU/GPU fixture reports return build/setup `next_steps` in JSON and print explicit success plus commands for both consoles; missing prerequisites return no next steps | Read-only; no actual image built by doctor |
+| Missing image reaches the build choice | Operator's Windows PowerShell `NativeCommandError` reproduced RED with a native executable emitting stderr/exit 1; bounded image probe fixes it GREEN | Native fixture is a test double, not a Docker/KataGo run |
+| Both answers are respected | Decline returns 2 without build/run/local writes; accept invokes the selected build and run commands through the native fixture; **12 bootstrap tests passed** | Actual first Docker build/run and GPU analysis remain pending |
+| Image update workflow is explicit | README documents stop, fast-forward pull, rebuild, smoke/real check and new run; host `local/` persists; trailing build-context dot explained | No automatic rebuild/restart or KataGo/model update is claimed |
+
+Owner reports Docker/WSL installed and host prerequisites observed on the target PC. No versions,
+successful container GPU access or real KataGo results have been received. The first setup failure
+occurred before image creation/engine startup.
+
+Verification after the image-probe fix: **135 passed in 85.50s** (`python -m pytest -q tests`),
+including 12 bootstrap cases. Ruff check/format, both protocol generators `--check` and
+`git diff --check` passed. The full suite includes synthetic smoke; all physical device/site gates
+remain pending. No Docker image, system package or model was installed on the development host.

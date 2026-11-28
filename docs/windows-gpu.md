@@ -1,8 +1,10 @@
 # Windows 11 GPU preparation and acceptance
 
 Status: planned. Target: Windows 11, NVIDIA GeForce RTX 3060, 12 GB GDDR6.
-The owner reports that Docker is not installed yet. This is the target configuration, not a
-completed device check. The current development computer is a different machine.
+The owner now reports Docker Desktop and WSL installed and host doctor prerequisites observed.
+Actual versions, container GPU access and KataGo execution remain unverified. The first setup
+attempt stopped on an absent-image bootstrap bug, now reproduced and fixed locally; target rerun
+is pending. The current development computer is a different machine.
 
 ## Supported deployment path
 
@@ -71,7 +73,7 @@ by itself establish a safe model size, concurrency level, or GPU utilization per
 | --- | --- |
 | OS, GPU and advertised VRAM | Owner-reported |
 | NVIDIA driver and WSL/kernel versions | Not measured |
-| Docker Desktop installation | Outstanding |
+| Docker Desktop/WSL installation and host doctor readiness | Owner-reported installed/observed; exact versions not recorded |
 | Container GPU smoke | Not run |
 | Agent/KataGo bridge, setup and resource policy | Implemented, synthetic checks pass; real execution/calibration pending |
 
