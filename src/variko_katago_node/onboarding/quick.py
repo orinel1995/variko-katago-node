@@ -139,7 +139,7 @@ class QuickSetup:
                 "error": str(exc),
                 "details": getattr(exc, "details", {}),
                 "remedy": exc.remedy
-                if isinstance(exc, ArtifactError)
+                if isinstance(exc, (ArtifactError, EngineError))
                 else "Run doctor; complete the reported stage. Prior configuration is preserved.",
             }
 

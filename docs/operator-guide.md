@@ -23,6 +23,19 @@ bodies, URL queries or credentials. Network operations use a 30-second socket ti
 download may take longer. Rerun setup after resolving the error; verified artifacts are reused,
 partial files are cleaned up, and an existing configuration is not replaced before a real check.
 
+The pinned Linux CUDA executable is a type-2 AppImage even though its filename is `katago`.
+The shared `EngineConfig.command()` owner recognizes the ELF/AppImage header and inserts
+`--appimage-extract-and-run` before `analysis`. The AppImage runtime extracts to its temporary
+directory, runs its bundled entry point and cleans up after exit. No FUSE installation, mount
+device or privileged Docker capability is required. Plain ELF and Windows executables keep their
+normal arguments. The extraction directory needs writable temporary space inside the container.
+See [AppImage's Docker guidance](https://docs.appimage.org/user-guide/troubleshooting/fuse.html#fuse-and-docker).
+
+Startup failures keep `engine_startup_failed` and add allowlisted reason/startup_action/exit_code
+details. FUSE failures, timeout and spawn errors have specific recommendations. A bounded transient
+startup stderr tail recognizes fixed FUSE phrases; raw logs, paths, response bodies and credentials
+are never returned in diagnostics. The normal process tree owner also owns AppImage children.
+
 Native CLI equivalents: `variko-katago-node setup [--site https://site.example.test]`,
 `setup --manual` for the older advanced path, and `setup --yes` for explicit noninteractive managed
 installation. Existing candidate import `setup --from-config ... --yes` remains available.

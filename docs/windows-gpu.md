@@ -3,10 +3,11 @@
 Status: planned. Target: Windows 11, NVIDIA GeForce RTX 3060, 12 GB GDDR6.
 The owner now reports Docker Desktop and WSL installed and host doctor prerequisites observed.
 The next owner-run setup reached the GPU container, with NVIDIA telemetry reporting RTX 3060,
-12288 MiB and driver 617.42. It stopped on the model server's HTTP 403 response to the generic
-Python client; the explicit node User-Agent fix was verified by a real hash-matching model download
-on the development host. WSL/Docker versions and actual KataGo/GPU execution remain unverified.
-The current development computer is a different machine; target setup rerun is pending.
+12288 MiB and driver 617.42. After the download fix, model installation completed and startup
+exposed the upstream AppImage's FUSE requirement. The owner successfully ran its extract-and-run
+`version`: KataGo 1.16.5, revision ba938676d7f42d70950b3a535af2466fb642008c, compiled CUDA 12.1.105.
+WSL/Docker versions and actual model initialization/GPU analysis remain unverified. The current
+development computer is a different machine; target setup rerun with automatic AppImage mode is pending.
 
 ## Supported deployment path
 

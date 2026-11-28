@@ -337,7 +337,7 @@ def main(argv=None):
                     "stage": getattr(exc, "stage", "configuration"),
                     "details": getattr(exc, "details", {}),
                     "remedy": exc.remedy
-                    if isinstance(exc, ArtifactError)
+                    if isinstance(exc, (ArtifactError, EngineError))
                     else "Run variko-katago-node doctor; configure with variko-katago-node setup",
                 }
             )

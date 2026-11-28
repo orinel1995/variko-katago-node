@@ -4,6 +4,12 @@ Status: locally implemented; device/release decisions pending. Decision register
 
 ## Host setup follow-up, 2026-11-28
 
+- The pinned Linux CUDA `katago` is a type-2 AppImage (ELF header bytes 8..10: `AI\x02`).
+  `EngineConfig.command()` selects the documented `--appimage-extract-and-run` runtime mode
+  only for that header. FUSE installation, extra container capabilities and a second backend
+  implementation are unnecessary. Existing process-tree ownership covers wrapper/engine children.
+  Startup diagnostics expose only fixed reason/action labels and numeric exit status; stderr
+  remains private and bounded, and local model/config choices are unchanged.
 - Artifact requests use an explicit node/version User-Agent, not Python's generic default.
   The official model endpoint returned 403/Cloudflare 1010 to the default and served the same
   pinned file with the node identity. No alternate model, mirror, TLS exception or digest change

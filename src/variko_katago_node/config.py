@@ -26,8 +26,17 @@ class EngineConfig:
     human_model_sha256: str = ""
 
     def command(self):
-        result = [
-            self.executable,
+        result = [self.executable]
+        try:
+            with Path(self.executable).open("rb") as source:
+                header = source.read(11)
+        except OSError:
+            header = b""
+        if header.startswith(b"\x7fELF") and header[8:11] == b"AI\x02":
+            # Some upstream Linux assets are type-2 AppImages. This runtime flag
+            # launches their contents without FUSE or extra container privileges.
+            result.append("--appimage-extract-and-run")
+        result += [
             "analysis",
             "-config",
             self.config,

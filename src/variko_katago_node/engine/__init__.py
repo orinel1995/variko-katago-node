@@ -13,7 +13,20 @@ from variko_katago_node.protocol import MAX_MESSAGE_BYTES, validate_query
 
 
 class EngineError(RuntimeError):
-    pass
+    def __init__(self, code, *, details=None):
+        super().__init__(code)
+        self.details = details or {}
+
+    @property
+    def remedy(self):
+        return {
+            "appimage_requires_fuse": "Use the node's AppImage extract-and-run launch mode; update/rebuild the node image. FUSE and privileged container access are unnecessary.",
+            "startup_timeout": "Engine startup timed out. Check the startup action and local engine/runtime; capture a direct version/startup diagnostic before changing limits.",
+            "engine_spawn_failed": "Check the local executable path, permissions and OS/architecture compatibility.",
+        }.get(
+            self.details.get("reason"),
+            "Engine startup failed. Check the startup action and exit code; run the documented local engine diagnostic. Prior configuration is preserved.",
+        )
 
 
 def _invalid_constant(_value):
@@ -77,6 +90,10 @@ class Engine:
         self.closing = False
         self._write_lock = asyncio.Lock()
         self._failure = None
+        self._starting = False
+        self._startup_action = "spawn"
+        self._startup_hint = None
+        self._startup_tail = b""
 
     @property
     def pid(self):
@@ -92,6 +109,7 @@ class Engine:
     async def start(self):
         if self.process is not None:
             raise EngineError("already_started")
+        self._starting = True
         kwargs = (
             {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
             if os.name == "nt"
@@ -112,7 +130,9 @@ class Engine:
                 asyncio.create_task(self._stderr()),
                 asyncio.create_task(self._monitor()),
             ]
+            self._startup_action = "query_version"
             version = await self._action("query_version")
+            self._startup_action = "query_models"
             models = await self._action("query_models")
             if version.get("version", "").lstrip("v") != "1.16.5" or not models.get("models"):
                 raise EngineError("unsupported_engine_or_missing_model")
@@ -122,9 +142,25 @@ class Engine:
                 "models": models["models"],
             }
             self.ready = True
-        except (OSError, EngineError, TimeoutError, asyncio.CancelledError):
+        except (OSError, EngineError, TimeoutError, asyncio.CancelledError) as exc:
             await self.close()
-            raise EngineError("engine_startup_failed") from None
+            reason = "engine_startup_failed"
+            if isinstance(exc, TimeoutError):
+                reason = "startup_timeout"
+            elif isinstance(exc, OSError):
+                reason = "engine_spawn_failed"
+            elif isinstance(exc, EngineError):
+                reason = str(exc)
+            details = {
+                "reason": self._startup_hint or reason,
+                "startup_action": self._startup_action,
+            }
+            if self.process and self.process.returncode is not None:
+                details["exit_code"] = self.process.returncode
+            raise EngineError("engine_startup_failed", details=details) from None
+        finally:
+            self._starting = False
+            self._startup_tail = b""
 
     async def _write(self, data):
         try:
@@ -263,8 +299,19 @@ class Engine:
     async def _stderr(self):
         # Drain bounded chunks; do not expose engine paths, request bodies or stderr secrets.
         try:
-            while await self.process.stderr.read(4096):
-                pass
+            while chunk := await self.process.stderr.read(4096):
+                if self._starting:
+                    text = self._startup_tail + chunk
+                    if any(
+                        marker in text
+                        for marker in (
+                            b"Cannot mount AppImage",
+                            b"No suitable fusermount",
+                            b"AppImages require FUSE",
+                        )
+                    ):
+                        self._startup_hint = "appimage_requires_fuse"
+                    self._startup_tail = text[-128:]
         except OSError:
             self._fail()
 

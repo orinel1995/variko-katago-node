@@ -262,3 +262,25 @@ remain pending. No Docker image, system package or model was installed on the de
   generators `--check` and whitespace checks passed. Wheel/source build and artifact audit passed;
   downloaded weights remain outside distributions. The target must rebuild the node image and
   rerun setup; real CPU/GPU results, calibration, SSH and Variko integration remain pending.
+
+## Linux AppImage startup follow-up
+
+- On the target the owner completed model download, then setup failed at `quick_real_check`
+  with `engine_startup_failed`. Direct `katago version` reported missing fusermount/FUSE and
+  inability to mount AppImage. This establishes the startup packaging problem, not GPU analysis.
+- The exact pinned CUDA archive was downloaded/hash-verified for metadata inspection only on the
+  development host. Its executable is a type-2 AppImage (`AI\x02`), and its runtime contains the
+  documented extract-and-run flag. No Linux engine was executed on the Windows development host.
+- Focused RED/GREEN coverage: AppImage-only command selection, ordinary executable preservation,
+  FUSE classification/redaction, timeout/action reporting, spawn failure and process cleanup;
+  **27 tests passed** across startup, bridge and baseline setup. Subprocess cases use Python
+  fixtures, not actual KataGo. No FUSE/system packages or Docker privileges were added.
+- Owner then ran `katago --appimage-extract-and-run version` successfully on the target:
+  KataGo **v1.16.5**, revision `ba938676d7f42d70950b3a535af2466fb642008c`, compiled CUDA **12.1.105**.
+  This verifies the AppImage launch mode/version on the target, not model initialization or search.
+- Full suite: **146 passed in 90.60s**. Ruff check/format (66 Python files), both protocol
+  generators, whitespace checks and wheel/source build/audit passed. The source archive has 213
+  entries and wheel 79; downloaded engines/models remain outside distributions.
+- Engine/GPU analysis, calibration, SSH and real-site integration remain separate gates; the
+  target must rebuild and rerun the automatic short real check. The successful manual version
+  command is operator-reported evidence only; no real Linux execution occurred on the dev host.
