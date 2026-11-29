@@ -29,6 +29,96 @@ async def wait_for(predicate, seconds=8):
             await asyncio.sleep(0.02)
 
 
+async def test_site_can_retry_failed_verification_on_the_same_connection(
+    tmp_path, fake_command, tls
+):
+    server_tls, client_tls = tls
+    async with PairingReference(server_tls) as reference:
+        store = Store(tmp_path)
+        client = PairingClient(
+            store,
+            http=HTTPS(client_tls),
+            browser=lambda url: reference.approve(url.rsplit("/", 1)[-1]),
+        )
+        enrolled = await client.enroll(reference.url, tell=lambda _m: None)
+        local_id = enrolled["local_id"]
+        async with BindingService(
+            store,
+            Engine(fake_command),
+            Resources(Policy()),
+            client=client,
+            ssl_context=client_tls,
+        ) as service:
+            assert (await service.verify(local_id))["stage"] == "verified"
+            binding = next(iter(reference.bindings.values()))
+            binding["verification"] = {"state": "failed"}
+            await wait_for(lambda: store.bindings()[local_id]["status"] == "verification_failed")
+            node = binding["node"]
+            await node.assign("retry-check", budget={"maxVisits": 1, "maxTime": 5})
+            await node.wait("accepted", "retry-check")
+            await node.wait("result", "retry-check")
+            assert (await node.wait("terminated", "retry-check"))["reason"] == "completed"
+            binding["verification"] = {
+                "state": "verified",
+                "request_id": "retry-check",
+                "attempt_id": "retry-check",
+                "session": node.session,
+                "evidence_id": "synthetic-retry-evidence",
+            }
+            await wait_for(lambda: store.bindings()[local_id]["status"] == "verified")
+            assert service.runtime.resources.used == 0
+
+
+async def test_reenrollment_reuses_remote_id_but_not_closed_local_authority(
+    tmp_path, fake_command, tls
+):
+    server_tls, client_tls = tls
+    async with PairingReference(server_tls) as reference:
+        store = Store(tmp_path)
+        client = PairingClient(
+            store,
+            http=HTTPS(client_tls),
+            browser=lambda url: reference.approve(url.rsplit("/", 1)[-1]),
+        )
+        first = await client.enroll(reference.url, tell=lambda _m: None)
+        old_id = first["local_id"]
+        old_bid = store.bindings()[old_id]["binding_id"]
+        async with BindingService(
+            store,
+            Engine(fake_command),
+            Resources(Policy()),
+            client=client,
+            ssl_context=client_tls,
+        ) as service:
+            assert (await service.verify(old_id))["stage"] == "verified"
+            pid = service.runtime.engine.process.pid
+            await reference.revoke(old_bid)
+            store.revoke(1)
+            await wait_for(lambda: old_id not in service.runtime.entries)
+
+            def approve_reusing_id(url):
+                rid = url.rsplit("/", 1)[-1]
+                reference.approve(rid)
+                result = reference.requests[rid]["result"]
+                allocated = reference.bindings.pop(result["binding_id"])
+                result["binding_id"] = old_bid
+                reference.bindings[old_bid] = {**allocated, "binding_id": old_bid}
+
+            client.browser = approve_reusing_id
+            renewed = await client.enroll(reference.url, tell=lambda _m: None)
+            new_id = renewed["local_id"]
+            assert new_id != old_id
+            assert (await service.verify(new_id))["stage"] == "verified"
+            assert store.bindings()[old_id]["status"] == "revoked"
+            assert len(service.runtime.entries) == 1
+            assert service.runtime.engine.process.pid == pid
+            assert service.runtime.resources.used == 0
+            # Pending offline notification with the old token must not revoke the new grant.
+            await service.notify_revocations()
+            assert reference.bindings[old_bid]["revoked"] is False
+            assert store.bindings()[old_id]["notify_revoke"] is False
+
+
 async def test_tls_browser_approval_secret_binding_and_site_verification(
     tmp_path, fake_command, tls
 ):

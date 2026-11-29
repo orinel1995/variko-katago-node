@@ -90,7 +90,7 @@ async def wait_running(store, local_id, seconds):
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
         status = store.bindings()[local_id]["status"]
-        if status in {"verified", "revoked", "authorization_denied"}:
+        if status in {"verified", "verification_failed", "revoked", "authorization_denied"}:
             return {"stage": status}
         await asyncio.sleep(0.1)
     return {"stage": "verification_pending"}

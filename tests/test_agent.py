@@ -6,6 +6,50 @@ from variko_katago_node.protocol import decode, encode, envelope
 from variko_katago_node.resources import Policy, Resources
 
 
+async def test_eof_during_websocket_handshake_retries_without_restarting_engine(fake_command):
+    from variko_katago_node.reference.coordinator import Coordinator
+
+    peer = Coordinator()
+    authorize = peer._auth
+    attempts = 0
+
+    async def restart_gap(connection, request):
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            connection.transport.abort()
+            return None
+        return await authorize(connection, request)
+
+    peer._auth = restart_gap
+    async with peer:
+        engine = Engine(fake_command)
+        await engine.start()
+        pid = engine.process.pid
+        agent = Agent(engine, Resources(Policy()))
+        stop = asyncio.Event()
+        task = asyncio.create_task(
+            agent.run(peer.url, peer.token, stop, backoff=Backoff(0.01, 0.05))
+        )
+        waiting = asyncio.create_task(peer.next_node(timeout=3))
+        try:
+            done, _pending = await asyncio.wait(
+                {task, waiting}, return_when=asyncio.FIRST_COMPLETED
+            )
+            if task in done:
+                await task
+            node = await waiting
+            assert attempts >= 2
+            assert agent.engine.process.pid == pid
+            await node.assign("after-restart", budget={"maxVisits": 1, "maxTime": 5})
+            await node.wait("accepted", "after-restart")
+            assert (await node.wait("terminated", "after-restart"))["reason"] == "completed"
+        finally:
+            stop.set()
+            await asyncio.gather(task, waiting, return_exceptions=True)
+        assert agent.resources.used == 0
+
+
 class MemoryTransport:
     def __init__(self):
         self.messages = []

@@ -6,12 +6,13 @@ analysis requests, streams results, and applies resource limits configured by th
 **Status: local CPU and owner-reported target CUDA checks passed; extended acceptance pending.** The Python
 agent, shared subprocess bridge, resource policy, reference coordinator, CLI, host bootstrap,
 setup wizard and read-only doctor are implemented. Real CPU setup, local reference pairing and
-analysis now have runtime evidence; real site pairing, SSH and extended device checks remain pending.
+analysis now have runtime evidence. Dev-site browser pairing, WSS and real CPU work also passed;
+production integration, SSH and extended device checks remain pending.
 
 Node **0.2.0** adds a pinned first-install KataGo/model download, short mandatory real check,
 optional comparative calibration and independent browser-confirmed site bindings. Pairing protocol
 **1.0.0** lives in [protocol/pairing/v1](protocol/pairing/v1/README.md); compute protocol stays 1.0.0.
-Several bindings share one engine/model and one resource ceiling. Real Variko integration is pending.
+Several bindings share one engine/model and one resource ceiling. Production Variko integration is pending.
 
 The first delivery is independent of the Variko application. A local reference coordinator
 exercises the public protocol; application integration remains a separate future gate (NODE-18).

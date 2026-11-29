@@ -148,7 +148,10 @@ class BindingService:
                 if proof["state"] == "failed":
                     self.stages[local_id] = "verification_failed"
                     await asyncio.to_thread(self.store.set_status, local_id, "verification_failed")
-                    return
+                    # Failure is a check outcome, not revoked authority. A later
+                    # site-issued attempt can supply a fresh current-session receipt.
+                    await asyncio.sleep(2)
+                    continue
                 entry = self.runtime.entries.get(local_id)
                 current = entry[0].current if entry else None
                 key = (

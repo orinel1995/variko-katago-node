@@ -61,6 +61,12 @@ credentials: compute_token for the coordinator and binding_token for status/revo
 retrieval is replayable by its request secret until expiry; replay must not allocate another binding.
 No executable/model path, private SSH key or application account field may be returned.
 
+If a site reuses an opaque binding_id after revocation, re-enrollment still requires a new
+browser-confirmed request and **both new credentials**. The node accepts this only when all prior
+local records for that site/binding are revoked or permanently authorization-denied. It creates
+a separate local record and preserves the closed records; an active binding collision or reused
+closed credential is rejected. Replaying an old request cannot revive its closed authority.
+
 For direct transport supply a WSS endpoint. For SSH supply only the documented host/port/technical
 SSH user/remote loopback port and pinned **ed25519 host public key**. The node generates its SSH
 identity locally and sends only the public key in `create`; the private key is never uploaded.

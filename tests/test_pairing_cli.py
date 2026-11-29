@@ -2,6 +2,7 @@ import json
 import subprocess
 import sys
 
+import pytest
 from test_pairing_store_client import grant
 
 from variko_katago_node.pairing.store import Store
@@ -43,3 +44,14 @@ def test_pairing_headless_requires_site_and_help_exposes_commands(tmp_path):
     assert "site_required" in result.stdout
     for command in ["bindings", "calibrate"]:
         assert cli(command, "--help").returncode == 0
+
+
+@pytest.mark.asyncio
+async def test_running_owner_reports_failed_verification_without_claiming_pending(tmp_path):
+    from variko_katago_node.pairing.commands import wait_running
+
+    store = Store(tmp_path)
+    request = store.new_request("https://site.example.test")
+    local_id = store.add_binding(request["request_id"], grant(request["request_id"]))
+    store.set_status(local_id, "verification_failed")
+    assert (await wait_running(store, local_id, 0.1))["stage"] == "verification_failed"

@@ -154,3 +154,23 @@ added to this register.
   checks repeated directory/file protection, owner-only explicit rules and child inheritance.
   Actual dev-site HTTPS/browser registration and WSS negotiation now pass; a cached failed
   verification with no reissued job remains distinct from successful analysis acceptance.
+
+- Closed local authority is preserved as a tombstone. A new browser-confirmed request may reuse
+  a remote binding_id only with both fresh credentials and when every prior local record is
+  revoked/authorization-denied; it gets a new local ID/number. Active records are never replaced,
+  and replay of old authority stays closed. This resolves safe site re-enrollment without adding
+  account identity, changing wire fields or loading another model/resource owner.
+- Verification failure is a check outcome, not revoked access. A running owner continues bounded
+  status polling so a fresh completed attempt and matching current-session receipt can recover.
+  Permanent authorization refusal still stops work/reconnect; failed status is reported truthfully.
+- Transport upgrade EOF/InvalidHandshake is a reconnectable interruption. It keeps the healthy
+  shared engine and uses existing bounded backoff; HTTP 401/403 remain terminal authorization errors.
+- Actual dev-site CPU acceptance now includes a one-visit/five-second completed probe and a site
+  verified receipt. Historical success does not replace proof for a new WSS session after restart.
+
+- For the current non-NVIDIA development PC, a local visit-limited profile of 10 visits / 30s
+  was selected after observed streaming timeouts under the conservative 100 / 5 profile. The site
+  still requests 500 / 30, admission reports 10 / 30 and observed work remains separate. No global
+  defaults, search semantics or watchdog grace were changed. The site's end-to-end deadline and partial-result UI
+  must be distinguished from the node's execution timeout; more network waiting cannot revive
+  an already terminated attempt.

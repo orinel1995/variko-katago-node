@@ -126,3 +126,20 @@ WSS protocol negotiation now pass on the CPU dev node. The site's verification i
 a subsequent connection remained negotiated but received no new work. Site job success/receipt
 and broader NODE-18 acceptance remain pending. Repeated Windows private-directory ACL protection
 was fixed with an actual non-admin regression; full local suite is now 173 passing tests.
+
+Clean follow-up: actual site-issued CPU probe **1 visit / 5s** completed with **1 observed visit**;
+site API returned **verified**, and the owner confirmed online/device selection. A prior probe
+**20 visits / 2s** timed out and is retained as failed evidence. Safe re-enrollment with a reused
+remote ID now creates a separate local record only after closed authority and fresh credentials.
+Receipt polling survives failed checks; upgrade EOF reconnects without restarting a healthy model.
+The final local suite is **181 passing tests**. Compute and pairing remain **1.0.0**, with unchanged
+schemas/fixtures/pins. On new WSS sessions the coordinator must provide fresh verification work/
+receipt; historical verification cannot satisfy the node's current-session fence. Production,
+real SSH and broader private application acceptance remain separate NODE-18 gates.
+
+Actual dev streaming also completed with the explicit local CPU profile of 10 visits / 30s:
+site requested 500 / 30, node accepted 10 / 30, result 10 visits, completed, no occupied permits.
+The operator confirmed completion in the streaming UI.
+Earlier 100 / 5 profile timeouts are retained in acceptance evidence. A consumer should distinguish
+its network/end-to-end wait from accepted execution budgets and retain timeout progress as
+partial results rather than claiming completion. The node cannot raise an admitted budget.

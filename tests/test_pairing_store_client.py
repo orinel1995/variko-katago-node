@@ -38,6 +38,50 @@ def test_store_multiple_bindings_replay_offline_revoke_and_redaction(tmp_path):
     assert set(reopened.list_bindings()[0]) == {"number", "site", "created_at", "status"}
 
 
+@pytest.mark.parametrize("closed_status", ["revoked", "authorization_denied"])
+def test_new_request_can_reenroll_closed_binding_without_reviving_old_authority(
+    tmp_path, closed_status
+):
+    store = Store(tmp_path)
+    old_request = store.new_request("https://site.example.test")
+    old_result = grant(old_request["request_id"])
+    old_id = store.add_binding(old_request["request_id"], old_result)
+    if closed_status == "revoked":
+        store.revoke(1)
+    else:
+        store.set_status(old_id, closed_status)
+    before = store.bindings()[old_id]
+    request = store.new_request("https://site.example.test")
+    result = {**grant(request["request_id"]), "compute_token": "a" * 48, "binding_token": "b" * 48}
+    new_id = store.add_binding(request["request_id"], result)
+    assert new_id != old_id
+    assert store.bindings()[old_id] == before
+    assert store.bindings()[new_id]["number"] == 2
+    assert store.bindings()[new_id]["status"] == "paired"
+    assert store.add_binding(request["request_id"], result) == new_id
+    assert store.add_binding(old_request["request_id"], old_result) == old_id
+    assert store.bindings()[old_id]["status"] == closed_status
+
+
+@pytest.mark.parametrize("reuse", ["compute_token", "binding_token"])
+def test_reenrollment_needs_both_new_credentials_and_cannot_replace_active_binding(tmp_path, reuse):
+    store = Store(tmp_path)
+    old = store.new_request("https://site.example.test")
+    old_result = grant(old["request_id"])
+    old_id = store.add_binding(old["request_id"], old_result)
+    new = store.new_request("https://site.example.test")
+    fresh = {**grant(new["request_id"]), "compute_token": "a" * 48, "binding_token": "b" * 48}
+    with pytest.raises(PairingError, match="binding_collision"):
+        store.add_binding(new["request_id"], fresh)
+    store.revoke(1)
+    before = store.bindings()[old_id]
+    reused = {**fresh, reuse: old_result[reuse]}
+    with pytest.raises(PairingError, match="revoked_credentials_reused"):
+        store.add_binding(new["request_id"], reused)
+    assert store.bindings()[old_id] == before
+    assert len(store.bindings()) == 1
+
+
 async def test_client_persists_before_create_and_recovers_lost_response(tmp_path):
     store = Store(tmp_path / "pairing")
     requests = []

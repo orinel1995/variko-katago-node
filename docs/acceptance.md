@@ -45,7 +45,7 @@ registration is also still a discussed future plan; no pairing implementation is
 | NODE-10 | Reconnect and replacement isolate old callbacks and events | Agent | Old socket/reader and repeated/out-of-order event fault tests | local pass: replaced reader/session, repeats and backoff |
 | NODE-11 | Reference coordinator exercises real loopback exchanges | Reference | `test_reference.py`; stream, cancellation, budgets and reconnect | local pass: actual loopback WebSockets and subprocess pipes |
 | NODE-12 | CLI and default tests require no application or production credential | CLI/package | Clean environment, fake engine, loopback-only defaults | local pass: smoke/CLI/headless, no production access |
-| NODE-13 | Actual CPU/GPU models execute through the same agent | Deployment/engine | Target-PC commands, engine/model hashes, streaming and final outputs | partial: target CUDA analysis/calibration/fault scenario passed by owner evidence below; real CPU and extended hardware evidence pending |
+| NODE-13 | Actual CPU/GPU models execute through the same agent | Deployment/engine | Target-PC commands, engine/model hashes, streaming and final outputs | partial: real CPU dev-site streaming and target CUDA analysis/calibration/fault scenario passed by evidence below; extended hardware evidence pending |
 | NODE-14 | Measured local profiles permit normal concurrent PC use | Resources/device | One/two-search comparison, latency, throughput, memory and responsiveness | pending: uncalibrated profiles; target measurements needed |
 | NODE-15 | Home-initiated SSH and host/engine recovery work | Supervisor/device | Isolated SSH endpoint, disconnect/reconnect, pause and host restart transcript | pending: SSH/host/container recovery not physically executed |
 | NODE-16 | Public package/image is independent and contains no private data | Packaging/release | Fresh clone/build; source, history, configuration and artifact review | partial: source/wheel build/install/review; image and committed clone pending |
@@ -468,3 +468,51 @@ This follow-up adds runtime development support, without changing compute/pairin
   inspection. **26 related tests** pass; full suite **173 passed in 146.63s**. Ruff lint/format,
   both protocol generators and whitespace checks pass. The live registration succeeded after
   reapplying protection to the already existing SSH directory.
+
+### Clean re-enrollment and actual CPU site work (2026-11-29)
+
+- Earlier registration/result-auth observations overlapped the operator manually unlinking the
+  site entry. They do not independently prove credential rotation or a result-replay defect.
+- A subsequent clean run exposed a node defect: a new confirmed request reusing a remote
+  binding_id was rejected even though the previous local authority was authorization-denied.
+  Fixed by creating a separate local record only for closed prior authority and two fresh tokens.
+  Active collisions, stale credentials and replay-based revival stay rejected. The approved request
+  resumed without another browser confirmation; old record/history remained closed and unchanged.
+- Actual site-issued work was observed through the normal one-engine/shared-resource owner:
+  requested/accepted **20 visits / 2s**, observed **2 visits**, **timeout**. Performance was not
+  relabelled successful; the coordinator probe needed a CPU-appropriate budget.
+- After the site operator changed the probe and restarted the coordinator, actual work requested
+  and accepted **1 visit / 5s**, emitted a result with **1 visit**, terminated **completed** and
+  returned availability to **2 free slots / 0 occupied**. Site API independently returned
+  binding **active**, verification **verified**. The operator confirmed the device was online
+  and selectable for a job. This is actual dev-site/real KataGo evidence, not reference-harness proof.
+- A later diagnostic node restart uses a different WSS session. The site retains historical
+  success, while the node correctly requires a fresh current-session receipt before claiming
+  local verification. Current-session fencing was not weakened for the UI result.
+- Failed verification no longer permanently ends status polling, and an enrollment using an
+  already running owner now reports `verification_failed` instead of falsely returning pending.
+- An actual EOF-during-upgrade regression raises `websockets.InvalidMessage`; the agent now
+  handles `InvalidHandshake` with bounded reconnect while preserving permanent 401/403 denial.
+  A real loopback test retries the handshake, keeps the same healthy engine PID and executes work.
+- **181 default tests passed in 151.29s**. New tests cover revoked/authorization-denied renewal,
+  fresh credentials, active collision/stale-token rejection, replay fencing, one shared engine
+  across same-ID renewal, stale revoke notification isolation, receipt retry and upgrade EOF.
+  A fixture was corrected to distinguish explicit local revocation from the equally terminal
+  auth-denial path; its earlier 179-pass/1-fail run is not treated as final evidence.
+- Ruff lint/format, both protocol generator checks and whitespace checks passed. Source/wheel
+  builds and artifact review passed; the installed wheel also passed isolated synthetic smoke.
+  That smoke is package evidence and does not replace the separate real-site/real-engine results.
+- No account names, confirmation codes, identifiers, endpoints beyond generic loopback, tokens,
+  cookies or position payloads are recorded in this public evidence. Production, real SSH,
+  private multi-account/provider routing and extended device acceptance remain pending NODE-18.
+
+Actual streaming UI follow-up: site requests **500 visits / 30s**, initially reduced by the
+local CPU profile to **100 / 5**. One run completed at 3 visits; subsequent runs timed out at
+6 and 9 visits. Increasing the site's network wait would not undo the node's terminal timeout.
+The operator-scoped dev configuration was changed through the existing settings owner to
+**10 visits / 30s**, preserving credentials/model/semantics and recording a backup. With that
+profile the next real site stream requested **500 / 30**, accepted **10 / 30**, emitted the final
+result at **10 visits**, terminated **completed** and returned to **2 free slots**. The operator
+also confirmed completion in the site's streaming UI. No watchdog,
+requested budget or protocol semantics were changed to relabel failed work. This is runtime
+evidence for the chosen dev profile; broad time-limited CPU/stress acceptance remains separate.

@@ -133,7 +133,17 @@ class Store:
             for local_id, row in state["bindings"].items():
                 if row["site"] == site and row["binding_id"] == result["binding_id"]:
                     if row["request_id"] != rid:
-                        raise PairingError("binding_collision")
+                        if row["status"] not in {"revoked", "authorization_denied"}:
+                            raise PairingError("binding_collision")
+                        if any(
+                            result[field] == row[field]
+                            for field in ("compute_token", "binding_token")
+                        ):
+                            raise PairingError("revoked_credentials_reused")
+                        # New browser-confirmed authority gets its own local record.
+                        # Never mutate or revive the closed record, even if the site
+                        # keeps its opaque binding ID across re-enrollment.
+                        continue
                     return local_id
             if len(state["bindings"]) >= 32:
                 raise PairingError("binding_limit_reached")

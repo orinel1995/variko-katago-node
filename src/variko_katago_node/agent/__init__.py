@@ -6,7 +6,7 @@ import uuid
 from dataclasses import dataclass
 
 from websockets.asyncio.client import connect
-from websockets.exceptions import ConnectionClosed, InvalidStatus
+from websockets.exceptions import ConnectionClosed, InvalidHandshake, InvalidStatus
 
 from variko_katago_node.engine import Engine, EngineError
 from variko_katago_node.protocol import MAX_MESSAGE_BYTES, ProtocolError, decode, encode, envelope
@@ -358,7 +358,14 @@ class Agent:
                         self.last_error = "authentication_failed"
                         raise AuthenticationError(self.last_error) from None
                     self.last_error = "connection_failed"
-                except (OSError, ConnectionClosed, EngineError, ProtocolError, TimeoutError):
+                except (
+                    OSError,
+                    ConnectionClosed,
+                    InvalidHandshake,
+                    EngineError,
+                    ProtocolError,
+                    TimeoutError,
+                ):
                     self.last_error = "connection_or_engine_lost"
                 if not stop.is_set():
                     try:
