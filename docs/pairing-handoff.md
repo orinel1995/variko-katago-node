@@ -143,3 +143,10 @@ The operator confirmed completion in the streaming UI.
 Earlier 100 / 5 profile timeouts are retained in acceptance evidence. A consumer should distinguish
 its network/end-to-end wait from accepted execution budgets and retain timeout progress as
 partial results rather than claiming completion. The node cannot raise an admitted budget.
+
+Time-based analysis follow-up: new node policies/profiles allow **300 seconds per position**,
+supporting a consumer UI range of **10–300s**. An existing explicit `resources.max_time` is
+preserved: operators must change it deliberately for the full range. Earlier completion at
+accepted visits is valid and visible through requested/accepted/observed work. Keep renewing
+leases, dispatch by free position slots and allow queue/final-delivery overhead separately.
+No compute/pairing schema, fixture or pin change is required.

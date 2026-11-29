@@ -14,7 +14,7 @@ class AdmissionError(ValueError):
 class Policy:
     max_concurrent: int = 2
     max_visits: int = 100
-    max_time: float = 5
+    max_time: float = 300
     overrides: tuple = ()
     disabled_fields: tuple = ()
     human_model: bool = False

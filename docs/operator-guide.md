@@ -154,6 +154,32 @@ private file, never in TOML, command arguments or diagnostics. Windows uses an o
 POSIX uses mode 0600. Prior credential files are retained for rollback and should be removed by
 the operator only after retiring the corresponding `.bak` configuration. Never commit `local/`.
 
+## Position time budgets
+
+New installations and manual profiles have `resources.max_time = 300` seconds per position.
+Visit ceilings and concurrency still distinguish the profiles. A site's 10-second-to-5-minute
+control can therefore use the full range; short verification/calibration probes retain their own
+small budgets. This change does not increase the budget requested by any task.
+
+Existing configurations retain their explicitly saved ceilings. To allow the full range, stop
+the node, change only `max_time` in the existing `[resources]` section of `local/node.toml` to
+`300`, and start normally. Native development uses `local/dev/node.toml` instead. Keep visit,
+concurrency, model and binding settings. Rebuilding the image or running setup with preserved
+settings does not migrate this field; no new enrollment or calibration is needed.
+
+The first applicable visit/time limit can end search. For example, requested `{maxVisits: 5000,
+maxTime: 120}` may be accepted as `{maxVisits: 100, maxTime: 120}`; completing 100 visits sooner
+is valid. Show those accepted values and actual visits; do not promise 120 seconds of compute.
+The pinned [KataGo analysis configuration](https://github.com/lightvector/KataGo/blob/v1.16.5/cpp/configs/analysis_example.cfg)
+documents its search-time cap. The bridge passes accepted time to each position's search.
+
+The existing watchdog allows a bounded finalization allowance after the accepted per-position
+budgets. Reaching the engine's time limit normally produces a completed result. A watchdog timeout,
+lost lease, disconnect or cancellation remains distinct from successful completion. The coordinator
+must renew live leases throughout long work, split batches by advertised position slots and use
+an end-to-end deadline that also covers queueing and final delivery. This is compute protocol
+1.0.0 behavior; schemas and pins are unchanged.
+
 ## Native Python distribution (optional alternative)
 
 Python 3.12 is required **only for this native path**. In a local virtual environment:

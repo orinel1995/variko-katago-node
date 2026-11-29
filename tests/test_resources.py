@@ -10,6 +10,34 @@ QUERY = {"moves": [], "rules": "chinese", "komi": 7.5, "boardXSize": 9, "boardYS
 BUDGET = {"maxVisits": 1000, "maxTime": 5}
 
 
+@pytest.mark.parametrize(
+    "requested_time,accepted_time", [(10, 10), (60, 60), (300, 300), (600, 300)]
+)
+def test_default_profile_accepts_site_position_times_with_a_five_minute_ceiling(
+    requested_time, accepted_time
+):
+    owner = Resources(Policy())
+    budget = {"maxVisits": 1000, "maxTime": requested_time}
+    permit = owner.admit(QUERY, budget)
+    assert permit.requested == budget
+    assert permit.accepted == {"maxVisits": 100, "maxTime": accepted_time}
+    permit.release()
+    assert owner.available == 2
+
+
+async def test_site_time_budget_allows_work_beyond_old_five_second_default(fake_command):
+    owner = Resources(Policy())
+    async with Engine([*fake_command, "--delay", "6"]) as engine:
+        permit = owner.admit(QUERY, {"maxVisits": 1, "maxTime": 10})
+        handle = await owner.execute(engine, permit)
+        outcome = await handle.wait()
+        assert outcome.reason == "completed"
+        assert permit.accepted == {"maxVisits": 1, "maxTime": 10}
+        assert outcome.observed["visits"] == {"0": 1}
+        await asyncio.sleep(0)
+        assert owner.used == 0
+
+
 def test_budget_reduction_is_pure_and_no_unrequested_increase():
     owner = Resources(Policy(max_concurrent=2, max_visits=50, max_time=1))
     query = copy.deepcopy(QUERY)

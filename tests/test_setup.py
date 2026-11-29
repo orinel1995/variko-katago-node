@@ -9,7 +9,22 @@ from variko_katago_node.onboarding.artifacts import ArtifactError, download
 from variko_katago_node.onboarding.discovery import discover
 from variko_katago_node.onboarding.doctor import doctor
 from variko_katago_node.onboarding.storage import save_config
-from variko_katago_node.onboarding.wizard import Wizard
+from variko_katago_node.onboarding.wizard import PROFILES, Wizard
+from variko_katago_node.resources import Resources
+
+
+@pytest.mark.parametrize(
+    "profile,visits,slots", [("background", 50, 1), ("normal", 200, 2), ("full", 1000, 2)]
+)
+def test_manual_profiles_allow_five_minutes_without_raising_visit_or_slot_limits(
+    profile, visits, slots
+):
+    owner = Resources(PROFILES[profile])
+    query = {"moves": [], "rules": "chinese", "komi": 7.5, "boardXSize": 9, "boardYSize": 9}
+    permit = owner.admit(query, {"maxVisits": 5000, "maxTime": 300})
+    assert permit.accepted == {"maxVisits": visits, "maxTime": 300}
+    permit.release()
+    assert owner.available == slots
 
 
 def test_discovery_unknowns_and_separate_host_container_observations():

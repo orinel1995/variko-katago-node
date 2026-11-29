@@ -533,3 +533,26 @@ were checked against the documented commands; whitespace checks passed. No runti
 so the preceding 181-test result is retained rather than presented as a new run. Actual local
 configuration, bindings and running node were preserved. Docker removal, fresh real installation
 after reset, production and hardware checks were not performed by this documentation change.
+
+### Per-position consumer time range (2026-11-29)
+
+New default policies and all manual profiles use a **300-second** per-position time ceiling.
+Visit/concurrency limits are unchanged. Existing explicit saved time ceilings are preserved;
+operators deliberately set `resources.max_time = 300` to enable a consumer's full 10–300s range.
+Short service probes remain valid; wire schemas, versions, catalogue and pins are unchanged.
+
+| Criterion | Evidence | Status |
+| --- | --- | --- |
+| New defaults preserve 10/60/300s requests and cap 600s at 300s, with visits/requested work separate | Parametrized admission regressions | local pass |
+| Manual profiles allow 300s without raising their visit/concurrency caps; new setup saves it | Profile tests and baseline setup regression | local pass |
+| Existing explicit 3s ceiling survives config save/load and remains visible in accepted budget | Configuration round-trip regression | local pass |
+| A search lasting beyond the old 5s default can finish under its accepted 10s budget | Real subprocess with synthetic 6s workload; completed, observed 1 visit, permits 0 | local pass, synthetic engine |
+| Real CPU/GPU completes at the time boundary and delivers results with lease renewal and site deadlines | Actual 10s/300s searches deliberately reaching the time limit | pending |
+
+Focused RED: **9 failed / 1 passed**, including an actual synthetic `timeout` caused by the old
+5-second admission cap. After the minimal default/profile change and an observed-visit key-type
+fixture correction, **37 related tests passed**. Full default suite: **190 passed in 146.98s**.
+Ruff lint/format, both generator checks and documentation links passed. Engine time forwarding,
+watchdog allowance, cancellation and lease code were not changed. No real-time-bound GPU claim
+is inferred from the synthetic test. The running dev node and its explicit 10 visits / 30s
+configuration were not restarted or migrated by this change.

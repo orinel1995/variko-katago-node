@@ -31,6 +31,20 @@ Admission and physical slot ownership remain bounded by the shared local resourc
 Progress is droppable under backpressure; terminal messages are never silently dropped: a slow
 consumer causes disconnect and cancellation. Failed semantic/model validation is explicit.
 
+`maxTime` is an upper search-time limit **per position**, not a minimum duration and not an
+end-to-end deadline for the whole game. Search can complete sooner at accepted `maxVisits`;
+consumers display requested, accepted and observed work separately. New local profiles default
+to a 300-second time ceiling. Existing explicit owner ceilings remain effective and may reduce
+the request. Short service probes remain valid; a consumer UI's 10–300 second range does not
+change protocol 1.0.0's positive budget range or required `maxVisits` field.
+
+The engine receives accepted time unchanged. The watchdog waits accepted time times position
+count plus bounded serialization overhead; it does not impose an independent short analysis
+limit. Normal engine completion at its time budget is `completed`; watchdog `timeout` remains
+an incomplete attempt. Long searches still require lease renewals: heartbeats do not renew work.
+The coordinator budgets queueing and final delivery separately and splits work by available
+position slots rather than sending an entire game as one oversized assignment.
+
 The full pinned baseline catalogue is in `v1/engine-catalogue.json`. Outputs pass through without
 dropping nested fields. Human-model features and search overrides require operator capabilities;
 unknown configuration overrides fail closed. Engine paths, commands, resource settings, maintenance

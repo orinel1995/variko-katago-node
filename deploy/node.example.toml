@@ -13,7 +13,8 @@ backend = "cuda"
 [resources]
 max_concurrent = 2
 max_visits = 200
-max_time = 3
+# Per-position ceiling; requests may ask for less time and visits can finish earlier.
+max_time = 300
 model = "default"
 human_model = false
 overrides = []

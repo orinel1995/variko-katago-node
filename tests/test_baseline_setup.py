@@ -89,6 +89,7 @@ async def test_quick_first_run_no_calibration_and_completion_instruction(tmp_pat
     assert result["status"] == "locally_ready_disconnected"
     assert len(calls) == 1
     assert load_config(tmp_path / "node.toml").policy.max_concurrent == 2
+    assert load_config(tmp_path / "node.toml").policy.max_time == 300
     assert any("setup.cmd -Calibrate" in str(x) for x in seen)
 
 

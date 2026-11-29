@@ -12,9 +12,9 @@ from variko_katago_node.reference.scenarios import real_check, smoke
 from variko_katago_node.resources import Policy
 
 PROFILES = {
-    "background": Policy(max_concurrent=1, max_visits=50, max_time=1),
-    "normal": Policy(max_concurrent=2, max_visits=200, max_time=3),
-    "full": Policy(max_concurrent=2, max_visits=1000, max_time=10),
+    "background": Policy(max_concurrent=1, max_visits=50),
+    "normal": Policy(max_concurrent=2, max_visits=200),
+    "full": Policy(max_concurrent=2, max_visits=1000),
 }
 
 

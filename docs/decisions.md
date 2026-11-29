@@ -174,3 +174,11 @@ added to this register.
   defaults, search semantics or watchdog grace were changed. The site's end-to-end deadline and partial-result UI
   must be distinguished from the node's execution timeout; more network waiting cannot revive
   an already terminated attempt.
+
+- New local policies and all manual profiles use a 300-second per-position time ceiling so
+  consumers can offer 10–300 seconds without the old incidental 1/3/5/10-second profile cuts.
+  Profiles still differ by visits/concurrency; explicit saved owner limits remain authoritative
+  and are not silently migrated. Short setup/verification/calibration budgets remain valid.
+  Accepted budgets expose local reductions. Time is a maximum: earlier visit-limited completion
+  is allowed. Engine budget forwarding, bounded watchdog overhead, leases and protocol 1.0.0
+  are unchanged; long work requires coordinator renewal and appropriate end-to-end waiting.
