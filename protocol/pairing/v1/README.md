@@ -11,6 +11,14 @@ is operator input, HTTPS only; redirects/cookies are disabled and TLS uses syste
 Reference tests explicitly trust their public synthetic localhost certificate; production has no
 TLS verification bypass. Credentials never occur in URLs, browser pages or ordinary diagnostics.
 
+Native-host development may explicitly opt into `connection.dev_local=true` using
+`setup --dev-local`. This restricts every site and direct compute endpoint to numeric loopback
+(`127.0.0.1`, `[::1]`), forbids SSH/remote provisioning, and allows HTTP/WS only for a cooperating
+loopback API/reference harness. An HTTPS registration still requires a WSS result. It does not
+disable certificate verification or override a site's HTTPS requirement. `DEBUG=True` at a site
+does not activate this node policy. See [local development](../../../docs/local-development.md).
+The schemas, payloads, packaged pins and compute/pairing versions are unchanged.
+
 ## HTTPS endpoints
 
 Prefix: `/api/node-pairing/v1` on the supplied site origin.

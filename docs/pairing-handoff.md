@@ -112,5 +112,11 @@ network/real engine end-to-end acceptance against the pinned public commit/artif
 No real Variko API/UI, production credential, application authorization/routing/fallback policy or
 private source was used to implement this handoff. Real target CUDA installation/analysis,
 calibration/apply and the local device fault scenario now have owner-supplied evidence above.
-Actual CPU, reviewed image identity, peak VRAM/sustained responsiveness, real SSH/host restart
-and Variko integration remain pending. Synthetic TLS conformance alone cannot close these gates.
+Native CPU setup and real tasks against a loopback reference now pass; see
+[local development](local-development.md) for exact commands, DEBUG=True HTTPS/certificate setup
+and pending site integration. Dev-local is explicit, restricts all destinations to numeric loopback,
+and preserves HTTPS/WSS verification. Public schema/pins remain pairing 1.0.0 / compute 1.0.0.
+Full CPU fault/performance checks, reviewed image identity, peak VRAM/sustained responsiveness,
+real SSH/host restart and Variko integration remain pending. Synthetic TLS conformance alone
+cannot close these gates. A live dev API returning `https_required` must recognize its trusted
+TLS ingress before node registration/browser/provisioning can be evaluated.

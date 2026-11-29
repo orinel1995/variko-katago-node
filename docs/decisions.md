@@ -120,3 +120,30 @@ added to this register.
 - No commits/worktrees/delegation/publication are performed, following launch instructions. Source
   archive fresh install substitutes for an impossible uncommitted fresh clone on an unborn branch;
   literal clone/release identity checks remain for the first authorized commit/release.
+
+## Native local development follow-up (2026-11-29)
+
+- Native CPU development reuses the existing pinned Windows Eigen installer, process bridge,
+  resources and binding supervisor. `local/dev/node.toml` is a separate installation from the
+  home CUDA PC. No Docker/NVIDIA prerequisite is introduced for this route.
+- Explicit `setup --dev-local` persists `connection.dev_local=true` in the settings owner. It
+  restricts all site origins and compute endpoints to numeric loopback, forbids SSH/remote
+  provisioning, and permits HTTP/WS only for a cooperating local API/reference. Default policy
+  stays HTTPS/WSS; an HTTPS registration never grants plain WS, even in dev mode. No DNS aliases,
+  host.docker.internal, LAN addresses, redirects or TLS verification bypass are accepted.
+- Actual pinned b18 CPU first analysis at 30 visits/3s timed out (5 observed visits in 3.58s).
+  A one-visit liveness probe completed in 0.75s. CPU first-run quick check therefore requests one
+  visit; GPU remains at 30. No analysis semantics, resource ceilings or watchdog timing changes.
+- `check --real-engine --scenario pairing` owns the usual device lease and one engine/resource
+  manager, with a temporary reference site/vault. It explicitly labels browser approval simulated,
+  tests ownership/turn evaluations/progress/PV, stops its engine and deletes its temporary secrets.
+  It neither changes saved bindings nor proves real site login/provisioning.
+- Optional `tools/dev_https.py` terminates explicitly configured TLS on loopback and forwards to
+  a loopback HTTP/WS backend, overwriting forwarding metadata. Ordinary HTTP closes after one
+  request so subsequent requests cannot skip header rewriting; WebSocket Upgrade streams remain.
+  Backend trust is its operator's responsibility. Prepared private dev certificate/key stay ignored;
+  no trust store import or system installation was performed. Python HTTPS/WSS trust through
+  SSL_CERT_FILE is exercised with real TLS tests, without disabling verification.
+- Site reports `https_required` over HTTP and through the verified dev TLS ingress. API absence
+  cannot be inferred: the owner confirms implementation exists. Recognition of trusted TLS
+  termination, browser approval, local WSS provisioning and site-issued work remain NODE-18.

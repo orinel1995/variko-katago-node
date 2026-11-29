@@ -8,7 +8,13 @@ import time
 import webbrowser
 from urllib.parse import urlsplit
 
-from variko_katago_node.pairing.contract import PairingError, message, origin, validate
+from variko_katago_node.pairing.contract import (
+    PairingError,
+    message,
+    origin,
+    validate,
+    validate_connection,
+)
 from variko_katago_node.pairing.http import HTTPS
 
 PREFIX = "/api/node-pairing/v1"
@@ -32,7 +38,7 @@ class PairingClient:
         sleep=asyncio.sleep,
         poll_floor=1,
     ):
-        self.store, self.http = store, http or HTTPS()
+        self.store, self.http = store, http or HTTPS(dev_local=store.dev_local)
         self.clock, self.browser, self.sleep = clock, browser, sleep
         self.poll_floor = poll_floor
 
@@ -44,6 +50,7 @@ class PairingClient:
         )
         if row is None:
             raise PairingError("request_not_found")
+        origin(row["site"], dev_local=self.store.dev_local)
         if row["stage"] in {"cancelled", "denied", "expired"}:
             return {"stage": row["stage"]}
         rid = row["request_id"]
@@ -90,7 +97,8 @@ class PairingClient:
                     if not created:
                         p = urlsplit(response["confirmation_url"])
                         if (
-                            f"{p.scheme}://{p.netloc.lower()}" != origin(row["site"])
+                            f"{p.scheme}://{p.netloc.lower()}"
+                            != origin(row["site"], dev_local=self.store.dev_local)
                             or p.username
                             or p.password
                         ):
@@ -134,12 +142,7 @@ class PairingClient:
                         )
                         validate(result, "result")
                         connection = result["connection"]
-                        if connection["transport"] == "direct":
-                            from variko_katago_node.config import validate_endpoint
-
-                            validate_endpoint(connection["endpoint"])
-                            if not connection["endpoint"].startswith("wss://"):
-                                raise PairingError("wss_required")
+                        validate_connection(connection, row["site"], dev_local=self.store.dev_local)
                         local_id = self.store.add_binding(rid, result)
                         operation = "registration_ack"
                         await self.http(

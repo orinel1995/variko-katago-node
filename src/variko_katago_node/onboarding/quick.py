@@ -18,8 +18,10 @@ async def quick_check(config):
     async with Engine(config.engine.command()) as engine:
         resources = Resources(config.policy)
         q = {"moves": [], "rules": "chinese", "komi": 7.5, "boardXSize": 9, "boardYSize": 9}
+        visits = 1 if config.engine.backend == "cpu" else 30
         handle = await resources.execute(
-            engine, resources.admit(q, {"maxVisits": 30, "maxTime": min(3, config.policy.max_time)})
+            engine,
+            resources.admit(q, {"maxVisits": visits, "maxTime": min(3, config.policy.max_time)}),
         )
         outcome = await handle.wait()
         if outcome.reason != "completed" or not any(outcome.observed["visits"].values()):
@@ -46,9 +48,11 @@ class QuickSetup:
         ask=input,
         container=False,
         backend="cpu",
+        dev_local=False,
     ):
         self.path, self.tell, self.ask = Path(path), tell, ask
         self.container, self.backend = container, backend
+        self.dev_local = dev_local
 
         async def default_install():
             return await asyncio.to_thread(
@@ -82,6 +86,8 @@ class QuickSetup:
             stage = "installing_baseline"
             engine = await self.install()
             candidate = load_config(self.path).to_dict() if exists else from_dict({}).to_dict()
+            if self.dev_local:
+                candidate["connection"]["dev_local"] = True
             from dataclasses import asdict
 
             if engine:
@@ -97,7 +103,9 @@ class QuickSetup:
                 row["status"] not in {"revoked", "authorization_denied"}
                 for row in Store(directory).bindings().values()
             ):
-                candidate = replace(candidate, connection={"mode": "bindings"})
+                candidate = replace(
+                    candidate, connection={**candidate.connection, "mode": "bindings"}
+                )
             stage = "quick_real_check"
             report = await self.check(candidate)
             if (
@@ -114,7 +122,11 @@ class QuickSetup:
             }
             chosen_site = (
                 site
-                or self.ask("Connect to a site now? Enter https://site or leave blank: ").strip()
+                or self.ask(
+                    "Connect to a site now? Enter site URL or leave blank: "
+                    if candidate.connection.get("dev_local")
+                    else "Connect to a site now? Enter https://site or leave blank: "
+                ).strip()
             )
             if chosen_site:
                 from variko_katago_node.pairing.commands import add_binding

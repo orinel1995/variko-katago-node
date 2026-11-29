@@ -410,3 +410,39 @@ emits `real_gpu_verified=false`; it does not automatically correlate hardware te
 27% utilization observations and no-lag reports apply to the stated short calibration runs only.
 No runtime code changed; the last code verification remains 148 passing tests at runtime checkpoint
 `ba8a2f990afa2a53efe362c546384b937156d9b4`. This follow-up is documentation/evidence only.
+
+## Native CPU and loopback development (2026-11-29)
+
+Acceptance matrix and operator instructions: [local development](local-development.md).
+This follow-up adds runtime development support, without changing compute/pairing schema versions.
+
+- **Passed:** focused failing tests observed before loopback policy, CPU probe and TLS ingress
+  changes. Default suite: **172 passed in 181.57s**. Includes actual HTTP redirect rejection,
+  explicit/persisted loopback policy, production destination rejection, restart/reference receipt,
+  ownership/multiple turns/progress/PV, temporary credential cleanup and real-check fake-engine
+  rejection. HTTPS POST/body/header rewriting and WSS text/binary tunneling exercise real verified
+  TLS sockets. SSL_CERT_FILE trust works through the normal pairing and binding runtime owners.
+- **Passed on this dev PC:** Python 3.12.7, native Windows pinned Eigen/CPU KataGo **1.16.5**, Git
+  `ba938676d7f42d70950b3a535af2466fb642008c`, pinned b18 model
+  `9d7a6afed8ff5b74894727e156f04f0cd36060a24824892008fbb6e0cba51f1d`.
+  `setup --backend cpu --dev-local --config local/dev/node.toml --yes` completed with one real
+  observed visit and saved valid configuration. No synthetic replacement, NVIDIA or Docker used.
+- **Passed on this dev PC:** `check --real-engine --config local/dev/node.toml --scenario pairing`:
+  reference registration/receipt verified; ownership **81 cells**; real winrates for turns **0, 2**;
+  streaming task **3 visits, 13 progress events, PV length 1**; all three tasks **completed**;
+  final physical permits **0**, engine stopped. The site/browser approval are explicitly synthetic.
+  The low visit counts prove execution/transport, not meaningful playing-strength analysis.
+- **Passed:** Ruff lint/format, both schema generator `--check` commands, `git diff --check` and
+  synthetic smoke. Local wheel/source build and artifact audit passed; no machine files, actual
+  certificates, private keys, models or runtime credentials are included. Only the pre-existing
+  clearly public test TLS fixture remains in the source archive, not the wheel.
+- **Read-only doctor:** valid CPU/dev_local configuration, connection `not_probed`; no inference
+  from metadata into a successful site connection.
+- **Actual local site pending:** owner confirms API exists. HTTP registration returned **403**;
+  verified TLS ingress to the same backend also returned **403** containing `https_required`.
+  Backend recognition of TLS termination, authenticated browser approval, site provisioning,
+  reachable local WSS, independent bindings and site-issued jobs remain unverified **NODE-18**.
+  No private repository or production endpoint was used. No browser/OS certificate trust changed.
+- Full CPU performance/fault acceptance, long-duration target measurements, exact image identity,
+  real SSH/host restart and production integration remain separate pending gates. No additional
+  GPU evidence is claimed by these CPU checks.

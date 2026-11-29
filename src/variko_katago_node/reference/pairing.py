@@ -1,4 +1,4 @@
-"""TLS-only synthetic site/reference. Browser approval is a separate harness action."""
+"""Synthetic site/reference. Browser approval is a separate harness action."""
 
 import asyncio
 import hashlib
@@ -17,7 +17,11 @@ from variko_katago_node.reference.coordinator import Coordinator
 
 
 class PairingReference:
-    def __init__(self, ssl_context, *, ttl=120):
+    def __init__(self, ssl_context, *, ttl=120, dev_local=False, port=0):
+        if ssl_context is None and not dev_local:
+            raise PairingError("dev_local_required")
+        self.dev_local = dev_local
+        self.port = port
         self.ssl_context, self.ttl = ssl_context, ttl
         self.requests, self.bindings = {}, {}
         self.lock = threading.Lock()
@@ -75,10 +79,12 @@ class PairingReference:
                 except (OSError, ssl.SSLError):
                     pass
 
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.server = ThreadingHTTPServer(("127.0.0.1", self.port), Handler)
         self.server.daemon_threads = True
-        self.server.socket = self.ssl_context.wrap_socket(self.server.socket, server_side=True)
-        self.url = "https://127.0.0.1:" + str(self.server.server_port)
+        if self.ssl_context:
+            self.server.socket = self.ssl_context.wrap_socket(self.server.socket, server_side=True)
+        scheme = "https" if self.ssl_context else "http"
+        self.url = scheme + "://127.0.0.1:" + str(self.server.server_port)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
         return self
@@ -220,7 +226,12 @@ class PairingReference:
 
     async def _verify_node(self, node, binding):
         try:
-            await node.assign("pairing-check", budget={"maxVisits": 30, "maxTime": 1})
+            await node.assign(
+                "pairing-check",
+                budget={"maxVisits": 1, "maxTime": 5}
+                if self.dev_local
+                else {"maxVisits": 30, "maxTime": 1},
+            )
             await node.wait("accepted", "pairing-check")
             result = await node.wait("result", "pairing-check")
             terminal = await node.wait("terminated", "pairing-check")

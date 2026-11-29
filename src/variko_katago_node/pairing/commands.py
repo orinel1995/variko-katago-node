@@ -22,6 +22,14 @@ def state_directory(config_path):
     return Path(config_path).resolve().parent / "pairing"
 
 
+def configured_store(config_path, directory=None):
+    try:
+        dev_local = load_config(config_path).connection.get("dev_local", False)
+    except ConfigError:
+        dev_local = False
+    return Store(directory or state_directory(config_path), dev_local=dev_local)
+
+
 async def add_binding(
     config_path,
     *,
@@ -37,7 +45,7 @@ async def add_binding(
             raise PairingError("site_required")
         site = input("Site address (https://...): ").strip()  # noqa: ASYNC250 -- explicit TTY-only dialogue
     directory = directory or state_directory(config_path)
-    store = Store(directory)
+    store = configured_store(config_path, directory)
     public = None
     if not resume and shutil.which("ssh-keygen"):
         _key, public = await asyncio.to_thread(ensure_key, Path(directory) / "ssh")
@@ -49,7 +57,7 @@ async def add_binding(
     # Enrollment survives missing engine/configuration and can be verified on a later run.
     try:
         config = load_config(config_path)
-        config = replace(config, connection={"mode": "bindings"})
+        config = replace(config, connection={**config.connection, "mode": "bindings"})
         save_config(config, config_path, confirmed=True, reconfigure=True)
         await asyncio.to_thread(verify_engine_files, config)
     except ConfigError as exc:
@@ -91,7 +99,7 @@ async def wait_running(store, local_id, seconds):
 async def verify_binding(config_path, directory, number):
     config = load_config(config_path)
     await asyncio.to_thread(verify_engine_files, config)
-    store = Store(directory)
+    store = configured_store(config_path, directory)
     local_id = next((k for k, row in store.bindings().items() if row["number"] == number), None)
     if local_id is None:
         raise PairingError("binding_not_found")
@@ -109,8 +117,8 @@ async def verify_binding(config_path, directory, number):
         return await wait_running(store, local_id, 20)
 
 
-async def revoke_binding(directory, number, *, offline=False):
-    store = Store(directory)
+async def revoke_binding(directory, number, *, offline=False, config_path=None):
+    store = configured_store(config_path, directory) if config_path else Store(directory)
     local_id = await asyncio.to_thread(store.revoke, number)
     notified = "pending_retry"
     if not offline:
@@ -128,7 +136,7 @@ async def revoke_binding(directory, number, *, offline=False):
 
 async def run_bindings(config, config_path, stop):
     directory = state_directory(config_path)
-    store = Store(directory)
+    store = Store(directory, dev_local=config.connection.get("dev_local", False))
     from variko_katago_node.control import watch_control
 
     async with BindingService(

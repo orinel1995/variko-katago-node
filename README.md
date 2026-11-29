@@ -3,9 +3,10 @@
 A standalone compute agent for KataGo analysis. The agent connects to a coordinator, executes
 analysis requests, streams results, and applies resource limits configured by the machine owner.
 
-**Status: locally implemented and synthetically verified; device acceptance pending.** The Python
+**Status: local CPU and owner-reported target CUDA checks passed; extended acceptance pending.** The Python
 agent, shared subprocess bridge, resource policy, reference coordinator, CLI, host bootstrap,
-setup wizard and read-only doctor are implemented. No real CPU/GPU/container/SSH run is claimed.
+setup wizard and read-only doctor are implemented. Real CPU setup, local reference pairing and
+analysis now have runtime evidence; real site pairing, SSH and extended device checks remain pending.
 
 Node **0.2.0** adds a pinned first-install KataGo/model download, short mandatory real check,
 optional comparative calibration and independent browser-confirmed site bindings. Pairing protocol
@@ -16,12 +17,29 @@ The first delivery is independent of the Variko application. A local reference c
 exercises the public protocol; application integration remains a separate future gate (NODE-18).
 CPU and GPU deployments use the same agent implementation.
 
+## Локальная разработка без NVIDIA и Docker
+
+Нативный CPU-путь, первоначальная настройка, однокомандная проверка регистрации и настоящих
+расчётов, а также сертификат/HTTPS для dev-сайта при `DEBUG=True` описаны в
+[инструкции локальной разработки](docs/local-development.md). На текущем dev-ПК уже подготовлен
+`local/dev/node.toml`. Повторить проверку без сайта и production:
+
+```powershell
+.\.venv\Scripts\python.exe -m variko_katago_node check --real-engine --config local/dev/node.toml --scenario pairing
+```
+
+Тестовый сайт и подтверждение в этой проверке синтетические, движок — настоящий KataGo.
+Проверяются карта владения, оценки нескольких позиций партии и промежуточные результаты с PV.
+Реальная регистрация на сайте выполняется отдельно через HTTPS; `DEBUG=True` не отключает это
+требование. `--dev-local` ограничивает всю установку числовыми loopback-адресами и сохраняет
+проверку сертификата для HTTPS/WSS.
+
 ## Первый запуск на Windows 11 / RTX 3060 без сайта
 
 Открой корень **полного репозитория** в PowerShell или Git Bash. Python на Windows для этого
 маршрута не нужен. Первичная установка скачивает Docker-образ, зависимости, KataGo и модель;
-после установки локальные проверки работают без сайта. Реальный GPU/container-прогон пока
-ожидает проверки на целевом ПК.
+после установки локальные проверки работают без сайта. Короткие GPU/container-прогоны уже имеют
+evidence от владельца; расширенные проверки перечислены в acceptance ledger.
 
 1. **Проверь окружение.** Doctor только читает состояние и показывает команды для обеих консолей:
 

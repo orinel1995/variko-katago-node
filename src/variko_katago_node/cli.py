@@ -81,7 +81,12 @@ def parser():
     mode.add_argument("--smoke", action="store_true")
     mode.add_argument("--real-engine", action="store_true")
     check.add_argument("--config", default="local/node.toml")
-    check.add_argument("--scenario", choices=["basic", "device"], default="basic")
+    check.add_argument(
+        "--scenario",
+        choices=["basic", "device", "pairing"],
+        default="basic",
+        help="pairing: temporary local site, simulated approval and real analysis; requires setup --dev-local",
+    )
     run = sub.add_parser("run")
     run.add_argument("--config", default="local/node.toml")
     ref = sub.add_parser("reference")
@@ -101,6 +106,11 @@ def parser():
         help="Advanced existing engine/model paths instead of pinned base installation",
     )
     setup.add_argument("--backend", choices=["cpu", "cuda"], default="cpu")
+    setup.add_argument(
+        "--dev-local",
+        action="store_true",
+        help="Persist native-host development mode: HTTP/WS only on numeric loopback; quick setup only",
+    )
     diag = sub.add_parser("doctor")
     diag.add_argument("--config", default="local/node.toml")
     diag.add_argument("--json", action="store_true")
@@ -172,6 +182,8 @@ def main(argv=None):
     try:
         if args.command == "check":
             if args.smoke:
+                if args.scenario != "basic":
+                    raise ConfigError("scenario_requires_real_engine")
                 result = asyncio.run(smoke())
             else:
                 from variko_katago_node.pairing.commands import state_directory
@@ -207,6 +219,8 @@ def main(argv=None):
             if not args.json:
                 print("Read-only doctor. No engine/benchmark or connection was started.")
         elif args.command == "setup":
+            if args.dev_local and (args.manual or args.from_config):
+                raise ConfigError("dev_local_requires_quick_setup")
             if args.from_config:
                 candidate = load_config(args.from_config)
                 facts = discover()
@@ -247,6 +261,7 @@ def main(argv=None):
                         QuickSetup(
                             args.config,
                             backend=args.backend,
+                            dev_local=args.dev_local,
                             ask=(lambda _q: "") if args.yes else input,
                             container=os.environ.get("KATAGO_NODE_CONTEXT") == "container",
                         ).run(reconfigure=args.reconfigure, site=args.site)
@@ -283,6 +298,7 @@ def main(argv=None):
             from variko_katago_node.pairing.client import PairingClient
             from variko_katago_node.pairing.commands import (
                 add_binding,
+                configured_store,
                 revoke_binding,
                 state_directory,
             )
@@ -302,9 +318,18 @@ def main(argv=None):
             elif args.binding_action == "list":
                 result = {"bindings": Store(directory).list_bindings()}
             elif args.binding_action == "revoke":
-                result = asyncio.run(revoke_binding(directory, args.number, offline=args.offline))
+                result = asyncio.run(
+                    revoke_binding(
+                        directory,
+                        args.number,
+                        offline=args.offline,
+                        config_path=args.config,
+                    )
+                )
             elif args.binding_action == "cancel":
-                asyncio.run(PairingClient(Store(directory)).cancel(args.request_id))
+                asyncio.run(
+                    PairingClient(configured_store(args.config, directory)).cancel(args.request_id)
+                )
                 result = {"stage": "cancelled"}
             else:
                 from variko_katago_node.pairing.commands import verify_binding

@@ -93,7 +93,17 @@ async def smoke():
 
 async def real_check(config, *, scenario="basic"):
     verify_engine_files(config)
-    if scenario == "device":
+    if scenario == "pairing":
+        from variko_katago_node.reference.local import exercise_pairing
+
+        if not config.connection.get("dev_local", False):
+            raise ConfigError("dev_local_required")
+        result = await exercise_pairing(
+            config.engine.command(),
+            config.policy,
+            state_parent=Path(config.engine.config).parent,
+        )
+    elif scenario == "device":
         from variko_katago_node.reference.device import exercise_device
 
         result = await exercise_device(config.engine.command(), config.policy, synthetic=False)

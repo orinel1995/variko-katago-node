@@ -14,23 +14,46 @@ class PairingError(ValueError):
         self.code, self.stage = code, stage
 
 
-def origin(site):
+def loopback_url(url):
+    """Numeric loopback only: no DNS lookup, aliases, LAN or Docker host names."""
+    return urlsplit(url).hostname in {"127.0.0.1", "::1"}
+
+
+def origin(site, *, dev_local=False):
     try:
         p = urlsplit(site)
         if (
-            p.scheme != "https"
+            (p.scheme != "https" and not (dev_local and p.scheme == "http" and loopback_url(site)))
             or not p.hostname
+            or (dev_local and not loopback_url(site))
             or p.username
             or p.password
             or p.query
             or p.fragment
             or p.path not in ("", "/")
-            or not 1 <= (p.port or 443) <= 65535
+            or not 1 <= (p.port if p.port is not None else 443) <= 65535
         ):
             raise ValueError
-        return f"https://{p.netloc.lower()}"
+        return f"{p.scheme}://{p.netloc.lower()}"
     except ValueError:
         raise PairingError("invalid_https_site") from None
+
+
+def validate_connection(connection, site, *, dev_local=False):
+    """Apply the operator policy again on resume, before connecting with credentials."""
+    from variko_katago_node.config import validate_endpoint
+
+    site = origin(site, dev_local=dev_local)
+    if dev_local:
+        if connection["transport"] != "direct" or not loopback_url(connection["endpoint"]):
+            raise PairingError("dev_local_endpoint_required")
+    if connection["transport"] == "direct":
+        endpoint = connection["endpoint"]
+        validate_endpoint(endpoint)
+        if not endpoint.startswith("wss://") and not (
+            dev_local and site.startswith("http:") and loopback_url(endpoint)
+        ):
+            raise PairingError("wss_required")
 
 
 def validate(message, kind=None):

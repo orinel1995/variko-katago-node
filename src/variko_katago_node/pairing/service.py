@@ -6,7 +6,7 @@ import time
 
 from variko_katago_node.config import ConfigError
 from variko_katago_node.pairing.client import PairingClient
-from variko_katago_node.pairing.contract import PairingError
+from variko_katago_node.pairing.contract import PairingError, validate_connection
 from variko_katago_node.pairing.ownership import ExecutionLease
 from variko_katago_node.pairing.runtime import DeviceRuntime
 
@@ -94,6 +94,7 @@ class BindingService:
                     continue
                 if local_id not in self.runtime.entries:
                     connection = binding["connection"]
+                    validate_connection(connection, binding["site"], dev_local=self.store.dev_local)
                     if connection["transport"] == "ssh":
                         if time.monotonic() < self.retry_after.get(local_id, 0):
                             continue

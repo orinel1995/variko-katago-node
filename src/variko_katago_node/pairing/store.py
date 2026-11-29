@@ -16,7 +16,8 @@ from variko_katago_node.pairing.contract import PairingError, origin, validate
 
 
 class Store:
-    def __init__(self, directory):
+    def __init__(self, directory, *, dev_local=False):
+        self.dev_local = dev_local
         self.directory = Path(directory).resolve()
         self.directory.mkdir(parents=True, exist_ok=True)
         self.path = self.directory / "device.json"
@@ -98,7 +99,7 @@ class Store:
             raise PairingError("local_store_unavailable") from None
 
     def new_request(self, site, ssh_public_key=None):
-        site = origin(site)
+        site = origin(site, dev_local=self.dev_local)
         row = {
             "request_id": uuid.uuid4().hex,
             "site": site,

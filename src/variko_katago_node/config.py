@@ -133,8 +133,10 @@ def from_dict(data):
                 raise ConfigError("model_digest_required")
         except TypeError:
             raise ConfigError("invalid_engine_configuration") from None
-    _keys(data.get("connection", {}), ["mode", "endpoint", "token_file"])
+    _keys(data.get("connection", {}), ["mode", "endpoint", "token_file", "dev_local"])
     connection = {"mode": "local", **data.get("connection", {})}
+    if "dev_local" in connection and type(connection["dev_local"]) is not bool:
+        raise ConfigError("invalid_dev_local")
     if connection["mode"] not in {"local", "coordinator", "bindings"}:
         raise ConfigError("invalid_connection_mode")
     if connection["mode"] == "coordinator":

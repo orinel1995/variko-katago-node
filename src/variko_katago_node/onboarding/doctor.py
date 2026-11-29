@@ -24,6 +24,7 @@ def doctor(path, *, probe=discover, host_report=None):
             "max_visits": config.policy.max_visits,
             "max_time": config.policy.max_time,
             "mode": config.connection["mode"],
+            "dev_local": config.connection.get("dev_local", False),
             "backend": config.engine.backend if config.engine else None,
         }
         if config.connection["mode"] == "coordinator":
