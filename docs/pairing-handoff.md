@@ -120,3 +120,9 @@ Full CPU fault/performance checks, reviewed image identity, peak VRAM/sustained 
 real SSH/host restart and Variko integration remain pending. Synthetic TLS conformance alone
 cannot close these gates. A live dev API returning `https_required` must recognize its trusted
 TLS ingress before node registration/browser/provisioning can be evaluated.
+
+Local site follow-up: the owner configured HTTPS recognition. Real browser registration and
+WSS protocol negotiation now pass on the CPU dev node. The site's verification is cached `failed`;
+a subsequent connection remained negotiated but received no new work. Site job success/receipt
+and broader NODE-18 acceptance remain pending. Repeated Windows private-directory ACL protection
+was fixed with an actual non-admin regression; full local suite is now 173 passing tests.

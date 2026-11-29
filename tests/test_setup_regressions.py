@@ -11,6 +11,45 @@ from variko_katago_node.onboarding.wizard import Wizard
 from variko_katago_node.resources import Policy, Resources
 
 
+def test_private_directory_acl_can_be_reapplied_without_admin_privileges(tmp_path):
+    import os
+    import subprocess
+
+    from variko_katago_node.onboarding.storage import protect
+
+    directory = tmp_path / "ssh"
+    directory.mkdir()
+    child = directory / "synthetic-key"
+    child.write_text("synthetic")
+    protect(directory)
+    protect(directory)
+    protect(child)
+    protect(child)
+    assert child.read_text() == "synthetic"
+    if os.name == "nt":
+        script = (
+            "$a=Get-Acl -LiteralPath $env:NODE_ACL_TEST_PATH; "
+            "$sid=[System.Security.Principal.WindowsIdentity]::GetCurrent().User; "
+            "$rules=$a.GetAccessRules($true,$true,[System.Security.Principal.SecurityIdentifier]); "
+            "if(-not $a.AreAccessRulesProtected -or $rules.Count -ne 1){exit 1}; "
+            "if($rules[0].IdentityReference -ne $sid -or $rules[0].IsInherited){exit 2}; "
+            "if($rules[0].FileSystemRights -ne 'FullControl'){exit 3}; "
+            "if($rules[0].InheritanceFlags -ne 'ContainerInherit, ObjectInherit'){exit 4}"
+        )
+        result = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
+            env={**os.environ, "NODE_ACL_TEST_PATH": str(directory)},
+            capture_output=True,
+            timeout=10,
+        )
+        assert result.returncode == 0, (
+            "Directory ACL must remain owner-only and inherited by children"
+        )
+    else:
+        assert directory.stat().st_mode & 0o777 == 0o700
+        assert child.stat().st_mode & 0o777 == 0o600
+
+
 def engine_config(tmp_path):
     files = []
     for name in ["katago", "analysis.cfg", "model.bin"]:

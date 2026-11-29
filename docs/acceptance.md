@@ -446,3 +446,25 @@ This follow-up adds runtime development support, without changing compute/pairin
 - Full CPU performance/fault acceptance, long-duration target measurements, exact image identity,
   real SSH/host restart and production integration remain separate pending gates. No additional
   GPU evidence is claimed by these CPU checks.
+
+### Local site connection follow-up (2026-11-29)
+
+- Verified local HTTPS ingress now reaches the API: GET on the POST-only create route returns
+  **405**, with no former `https_required` response. Real browser approval completed; separate
+  binding/compute credentials were accepted and stored without site account identity.
+- Against that real dev binding, a diagnostic runtime observed **1 WSS connection**, protocol
+  **negotiated=true**, site binding state **active**. No production access or private source used.
+- Site verification returned **failed**. On a subsequent 12-second connected observation there
+  were **no work events**, **0 occupied permits**, and the site kept the cached failed verification.
+  The cause of the first failed job is unknown; the later idle connection does not prove analysis.
+  A new site-issued verification task and matching receipt remain pending NODE-18. No login,
+  device/binding identifiers, tokens, confirmation URL/code or position payloads enter this ledger.
+- A real Windows regression was reproduced before network registration: first protection of a
+  directory succeeded, the second `Set-Acl` failed with `SeSecurityPrivilege`. Replaced the
+  PowerShell provider call with .NET `File/Directory.SetAccessControl` to persist the modified
+  owner/DACL without requesting audit privileges. Existing owner-only permissions and inheritance
+  remain enforced; no administrator session, permission relaxation or credential export needed.
+- Focused ACL test failed before the change and passes after it, including actual Windows ACL
+  inspection. **26 related tests** pass; full suite **173 passed in 146.63s**. Ruff lint/format,
+  both protocol generators and whitespace checks pass. The live registration succeeded after
+  reapplying protection to the already existing SSH directory.

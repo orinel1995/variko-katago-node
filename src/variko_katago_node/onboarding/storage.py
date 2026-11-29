@@ -15,6 +15,7 @@ def protect(path):
     if os.name == "nt":
         directory = path.is_dir()
         security_type = "DirectorySecurity" if directory else "FileSecurity"
+        io_type = "Directory" if directory else "File"
         rule = (
             "($sid,'FullControl','ContainerInherit,ObjectInherit','None','Allow')"
             if directory
@@ -26,8 +27,11 @@ def protect(path):
             "$sid=[System.Security.Principal.WindowsIdentity]::GetCurrent().User; "
             "$acl.SetOwner($sid); $acl.SetAccessRuleProtection($true,$false); "
             "$rule=New-Object System.Security.AccessControl.FileSystemAccessRule"
-            "($sid,'FullControl','Allow'); $acl.AddAccessRule($rule); Set-Acl -LiteralPath $p -AclObject $acl"
+            "($sid,'FullControl','Allow'); $acl.AddAccessRule($rule); "
+            f"[System.IO.{io_type}]::SetAccessControl($p,$acl)"
         )
+        # Persist only the modified owner/DACL. Set-Acl may request audit privileges
+        # when reapplied to an already protected directory (SeSecurityPrivilege).
         # PowerShell -Command argument parsing differs from -File; pass the path via an env var.
         env = {**os.environ, "KATAGO_PROTECT_PATH": str(path.resolve())}
         script = script.replace("$p=$args[0]", "$p=$env:KATAGO_PROTECT_PATH")

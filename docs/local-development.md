@@ -165,6 +165,8 @@ Read-only: `.\.venv\Scripts\python.exe -m variko_katago_node doctor --config loc
 `.\.venv\Scripts\python.exe -m variko_katago_node calibrate --config local/dev/node.toml --apply`.
 Она не требуется для регистрации и выполнения заданий.
 
-На текущем ПК CPU setup и автономный pairing/task-check выполнены. Dev-сайт на HTTP, а также
-через проверенный TLS-вход пока возвращает `https_required`; признание TLS backend-ом,
-browser approval, provisioning и реальные задания сайта остаются отдельной проверкой.
+На текущем ПК CPU setup и автономный pairing/task-check выполнены. После настройки dev-сайта
+HTTPS-регистрация и подтверждение браузером прошли, credentials сохранены, WSS-протокол согласован.
+Сайт вернул `verification=failed`; при повторном соединении новых заданий не было. Успешное
+выполнение задания именно сайта пока не подтверждено: нужен повтор проверочного задания на
+координаторе. Обычный `run` поддерживает соединение после завершения мастера.

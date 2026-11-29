@@ -147,3 +147,10 @@ added to this register.
 - Site reports `https_required` over HTTP and through the verified dev TLS ingress. API absence
   cannot be inferred: the owner confirms implementation exists. Recognition of trusted TLS
   termination, browser approval, local WSS provisioning and site-issued work remain NODE-18.
+
+- Local site follow-up: Windows private ACL protection must be safely repeatable without admin.
+  A second `Set-Acl` on an already protected directory requested `SeSecurityPrivilege`; .NET
+  File/Directory.SetAccessControl persists only the modified owner/DACL instead. A real regression
+  checks repeated directory/file protection, owner-only explicit rules and child inheritance.
+  Actual dev-site HTTPS/browser registration and WSS negotiation now pass; a cached failed
+  verification with no reissued job remains distinct from successful analysis acceptance.
