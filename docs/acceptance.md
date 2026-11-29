@@ -556,3 +556,30 @@ Ruff lint/format, both generator checks and documentation links passed. Engine t
 watchdog allowance, cancellation and lease code were not changed. No real-time-bound GPU claim
 is inferred from the synthetic test. The running dev node and its explicit 10 visits / 30s
 configuration were not restarted or migrated by this change.
+
+### Rebuilt target GPU image: pre-production local check (2026-11-29)
+
+The owner reports rebuilding the GPU image and running the explicit real-engine device scenario
+on the Windows 11 / RTX 3060 target before production enrollment. This is operator-provided
+hardware evidence; this development machine did not run the GPU/container check.
+
+- KataGo **1.16.5**, engine git **ba938676d7f42d70950b3a535af2466fb642008c**, configured backend
+  **cuda**; pinned b18 model SHA-256 **9d7a6afed8ff5b74894727e156f04f0cd36060a24824892008fbb6e0cba51f1d**,
+  reported maximum batch **8**.
+- Requested/accepted **100 visits / 2s**; observed **101 visits**. The visit overshoot is retained,
+  consistent with the protocol's in-flight parallel-work semantics. First result **0.3713s**,
+  single total **0.9567s**, pair total **0.0875s**; these are scenario timings, not a cold/warm-normalized
+  performance comparison.
+- Targeted cancel **cancelled**; neighbouring work **completed**; pause rejection **paused**;
+  lease check **passed / lease_expired**; reconnect scenario **3 connections** and restart work
+  **completed**; final occupied permits **0**.
+- Summed process-tree RSS **936357888 bytes**, **2 processes**, complete accounting. This is RAM,
+  not a VRAM measurement.
+- `real_gpu_verified=false`, GPU-memory observation and desktop responsiveness remain explicitly
+  operator-measured fields for this run. Its source SHA/image digest were not supplied in the
+  pasted output. The owner separately confirms saving **`max_time = 300`** in the target config;
+  the short scenario still requests only 2s and does not exercise a search reaching 10s/300s.
+  Production enrollment, receipt and site-issued work remain pending.
+
+Only acceptance documentation changed for this report; no new runtime test or image build is
+claimed on the development machine.
