@@ -1,229 +1,272 @@
 # Variko KataGo Node
 
-A standalone compute agent for KataGo analysis. The agent connects to a coordinator, executes
-analysis requests, streams results, and applies resource limits configured by the machine owner.
+Узел запускает KataGo на твоём компьютере и выполняет задания сайта: анализирует позиции,
+передаёт промежуточные результаты и вероятные продолжения. Сайт управляет очередью и доступом,
+а узел — процессом KataGo и локальными ограничениями нагрузки.
 
-**Status: local CPU and owner-reported target CUDA checks passed; extended acceptance pending.** The Python
-agent, shared subprocess bridge, resource policy, reference coordinator, CLI, host bootstrap,
-setup wizard and read-only doctor are implemented. Real CPU setup, local reference pairing and
-analysis now have runtime evidence. Dev-site browser pairing, WSS and real CPU work also passed;
-production integration, SSH and extended device checks remain pending.
+**Версия 0.2.0.** Проверены настоящий CPU-анализ, регистрация на локальном dev-сайте и потоковый
+обмен; для RTX 3060 получены результаты реальных контейнерных проверок от владельца.
+Production-интеграция, реальный SSH и расширенные аппаратные проверки остаются отдельными
+этапами: [критерии и evidence](docs/acceptance.md).
 
-Node **0.2.0** adds a pinned first-install KataGo/model download, short mandatory real check,
-optional comparative calibration and independent browser-confirmed site bindings. Pairing protocol
-**1.0.0** lives in [protocol/pairing/v1](protocol/pairing/v1/README.md); compute protocol stays 1.0.0.
-Several bindings share one engine/model and one resource ceiling. Production Variko integration is pending.
+Обычный путь: **подготовить окружение → установить узел → при желании подобрать конфигурацию →
+привязать к сайту → запустить**. Базовые настройки работают без калибровки.
 
-The first delivery is independent of the Variko application. A local reference coordinator
-exercises the public protocol; application integration remains a separate future gate (NODE-18).
-CPU and GPU deployments use the same agent implementation.
+- [Развёртка](#развёртка)
+- [Запуск и остановка](#запуск-и-остановка)
+- [Расчёт конфигурации](#расчёт-конфигурации)
+- [Регистрация устройства](#регистрация-устройства-на-сайте)
+- [Менеджер привязок](#менеджер-привязок)
+- [Отвязка от сайта](#отвязка-от-сайта)
+- [Обновление](#обновление-узла)
+- [Сброс и удаление](#сброс-и-удаление)
+- [Диагностика и разработка](#диагностика-и-разработка)
 
-## Локальная разработка без NVIDIA и Docker
+## Развёртка
 
-Нативный CPU-путь, первоначальная настройка, однокомандная проверка регистрации и настоящих
-расчётов, а также сертификат/HTTPS для dev-сайта при `DEBUG=True` описаны в
-[инструкции локальной разработки](docs/local-development.md). На текущем dev-ПК уже подготовлен
-`local/dev/node.toml`. Повторить проверку без сайта и production:
+Основной путь — **Windows 11, NVIDIA и Docker Desktop с WSL 2 и Linux containers**.
+Открой корень полного репозитория в PowerShell или Git Bash. Python на Windows для этого
+пути не нужен; для первой установки нужен интернет.
 
-```powershell
-.\.venv\Scripts\python.exe -m variko_katago_node check --real-engine --config local/dev/node.toml --scenario pairing
-```
+### 1. Проверь окружение
 
-Тестовый сайт и подтверждение в этой проверке синтетические, движок — настоящий KataGo.
-Проверяются карта владения, оценки нескольких позиций партии и промежуточные результаты с PV.
-Реальная регистрация на сайте выполняется отдельно через HTTPS; `DEBUG=True` не отключает это
-требование. `--dev-local` ограничивает всю установку числовыми loopback-адресами и сохраняет
-проверку сертификата для HTTPS/WSS.
+| PowerShell | Git Bash |
+| --- | --- |
+| `.\setup.cmd -Doctor` | `./setup.sh -Doctor` |
 
-## Первый запуск на Windows 11 / RTX 3060 без сайта
+Doctor ничего не устанавливает: показывает недостающие зависимости и команды для обеих консолей.
+При необходимости установи Docker Desktop, включи его WSL 2 backend и Linux containers,
+обнови WSL и драйвер NVIDIA. Затем повтори проверку. Успешный результат —
+`Host prerequisite check passed`; он подтверждает готовность окружения, а работу KataGo проверит
+следующий шаг. Для JSON-отчёта добавь `-Json`.
 
-Открой корень **полного репозитория** в PowerShell или Git Bash. Python на Windows для этого
-маршрута не нужен. Первичная установка скачивает Docker-образ, зависимости, KataGo и модель;
-после установки локальные проверки работают без сайта. Короткие GPU/container-прогоны уже имеют
-evidence от владельца; расширенные проверки перечислены в acceptance ledger.
+Подготовка системы: [инструкция Windows/NVIDIA](docs/windows-gpu.md),
+[установка Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/),
+[GPU через WSL 2](https://docs.docker.com/desktop/features/gpu/).
 
-1. **Проверь окружение.** Doctor только читает состояние и показывает команды для обеих консолей:
+### 2. Запусти мастер
 
-   | Действие | PowerShell | Git Bash |
-   | --- | --- | --- |
-   | Понятные рекомендации | `.\setup.cmd -Doctor` | `./setup.sh -Doctor` |
-   | Машиночитаемый отчёт | `.\setup.cmd -Doctor -Json` | `./setup.sh -Doctor -Json` |
+| PowerShell | Git Bash |
+| --- | --- |
+| `.\setup.cmd` | `./setup.sh` |
 
-   При отсутствии Docker и наличии WinGet предложена команда
-   `winget.exe install --exact --id Docker.DockerDesktop --source winget --interactive`.
-   Если WinGet отсутствует, doctor предлагает открыть официальный установщик. Установленный,
-   но остановленный Docker предлагается запустить, Windows containers — переключить на Linux.
+Если образа ещё нет, мастер предложит собрать его — ответь `yes`. Затем он:
 
-   Для отсутствующего WSL предлагается `wsl.exe --install --no-distribution`; установка WSL
-   требует консоль **от имени администратора**. После нужной перезагрузки выполни
-   `wsl.exe --update` и `wsl.exe --set-default-version 2`, включи в Docker Desktop
-   **Settings → General → Use the WSL 2 based engine** и Linux containers. Команды подходят обеим
-   консолям. Драйвер NVIDIA выбирается на официальном сайте по подсказке doctor; его наличие
-   проверяется через `nvidia-smi.exe`. Команды установки doctor самостоятельно не выполняет.
-   После установки открой консоль заново, запусти Docker Desktop и повтори doctor. Код возврата
-   `2` означает, что окружение требует действий; `0` — необходимые признаки окружения обнаружены.
-   При успехе doctor явно пишет `Host prerequisite check passed` и показывает две следующие
-   команды: сборку образа и запуск мастера, отдельно для PowerShell и Git Bash.
+1. Скачает закреплённые **KataGo 1.16.5 и модель b18**, проверит SHA-256 файлов.
+2. Подготовит базовую конфигурацию и выполнит короткий настоящий анализ.
+3. Сохранит настройки в `local/node.toml`.
+4. Предложит подключить сайт. Можно оставить поле пустым и сделать это позже.
 
-   Источники: [Docker для Windows](https://docs.docker.com/desktop/setup/install/windows-install/),
-   [GPU через WSL 2](https://docs.docker.com/desktop/features/gpu/),
-   [команды WSL](https://learn.microsoft.com/en-us/windows/wsl/basic-commands).
+Без сайта успешный статус — **`locally_ready_disconnected`**: узел настроен, но постоянного
+соединения ещё нет. Мастер завершает свой проверочный процесс; для дальнейшей работы нужен
+[обычный запуск](#запуск-и-остановка).
 
-2. **Запусти мастер установки.** PowerShell: `.\setup.cmd`; Git Bash: `./setup.sh`.
-   Если образ ещё не собран командой из doctor, подтверди его сборку ответом `yes`.
-   Мастер скачает закреплённые KataGo **1.16.5** и
-   **b18-модель**, проверит SHA-256, выполнит короткий настоящий анализ и сохранит
-   `local/node.toml`. На вопрос `Connect to a site now?` оставь поле пустым.
-   Ожидаемый успешный статус: `locally_ready_disconnected`. Полная калибровка для этого не нужна.
-   Если конфигурация уже существует, её замена требует явного `-Reconfigure`.
-   При загрузке мастер отдельно показывает `artifact: engine` и `artifact: model`.
-   Если скачивание прервалось, ошибка содержит `details.reason` и при наличии `http_status`;
-   следуй рекомендации и повтори мастер. Проверенные файлы используются снова, незавершённые
-   загрузки не заменяют рабочие файлы. TLS и проверка SHA-256 остаются обязательными.
-   Linux AppImage запускается автоматически в режиме `--appimage-extract-and-run`:
-   устанавливать FUSE или выдавать контейнеру дополнительные привилегии не требуется.
-   При ошибке старта `details` показывает этап (`startup_action`), причину и код завершения,
-   если он доступен; необработанный stderr и содержимое запросов не выводятся.
+Полная настройка производительности необязательна. Когда будешь готов, запусти
+`.\setup.cmd -Calibrate` или `./setup.sh -Calibrate` — [подробнее ниже](#расчёт-конфигурации).
+Существующая конфигурация сохраняется; для её явной замены есть `-Reconfigure`.
 
-3. **Проверь обмен без движка, затем настоящий KataGo.** После успешной сборки образа
-   синтетическая проверка одинакова в обеих консолях:
+Для Docker без NVIDIA добавляй `-Cpu` ко всем командам launcher, например
+`./setup.sh -Cpu` и `./setup.sh -Cpu -Run`. Для разработки **без Docker и NVIDIA** используй
+[нативный CPU-путь](docs/local-development.md); у него отдельный конфиг `local/dev/node.toml`.
 
-   ```text
-   docker.exe run --rm variko-katago-node:gpu check --smoke
-   ```
+## Запуск и остановка
 
-   Она использует искусственный процесс и не подтверждает работу KataGo/GPU.
-   Расширенная проверка с настоящим движком, только локальным координатором и тестовыми позициями:
+После регистрации запускай узел одной командой:
 
-   PowerShell:
+| Действие | PowerShell | Git Bash |
+| --- | --- | --- |
+| Запустить и подключиться к сайтам | `.\setup.cmd -Run` | `./setup.sh -Run` |
+| Открыть меню управления | `.\setup.cmd -Manage` | `./setup.sh -Manage` |
 
-   ```powershell
-   docker.exe run --rm --gpus all --mount "type=bind,source=$PWD,target=/workspace" variko-katago-node:gpu check --real-engine --config /workspace/local/node.toml --scenario device
-   ```
+Оставь консоль запуска открытой. Узел поддерживает исходящие соединения и переподключается
+после временного обрыва сети. Статический IP домашнему ПК не требуется.
 
-   Git Bash — Windows-путь для bind mount и отключение преобразования Linux-путей в аргументах:
-
-   ```bash
-   MSYS_NO_PATHCONV=1 docker.exe run --rm --gpus all --mount "type=bind,source=$(pwd -W),target=/workspace" variko-katago-node:gpu check --real-engine --config /workspace/local/node.toml --scenario device
-   ```
-
-   Сценарий проверяет выполнение заданий, параллельную работу через один процесс, адресную отмену,
-   ограничения, разрыв соединения и восстановление. Сохрани итоговый JSON. Одновременно наблюдай
-   `nvidia-smi.exe` в другой консоли: успешный анализ сам по себе не подтверждает использование
-   GPU, а `real_gpu_verified` намеренно остаётся `false` до сопоставления с аппаратными данными.
-   Если задания завершились раньше отмены/истечения lease, эти критерии остаются непроверенными.
-
-4. **Позже запусти полную настройку производительности.** PowerShell:
-   `.\setup.cmd -Calibrate`; Git Bash: `./setup.sh -Calibrate`.
-   Для повторного измерения с сохранением рекомендации добавь `-Apply`.
-   Каждый вариант получает прогрев и три измеряемые серии 19x19 в одном процессе;
-   скорость считается по суммарной работе этих серий. Прогрев учитывается отдельно.
-   Базовый профиль работает без этой процедуры. Во время проверки оцени также отзывчивость ПК.
-
-5. **Подключи сайт, когда его интеграция будет готова.** PowerShell:
-   `.\setup.cmd -Bindings add -Site https://site.example.test`; Git Bash:
-   `./setup.sh -Bindings add -Site https://site.example.test`. Замени пример адресом своего сайта.
-   После подтверждения привязки и проверочного задания постоянный запуск:
-   `.\setup.cmd -Run` / `./setup.sh -Run`. Без сайта используй локальный `check`.
-
-Для CPU-пути добавь `-Cpu`; он использует отдельный CPU-образ и настоящий CPU KataGo.
-Подробности и альтернативный запуск через Python: [operator guide](docs/operator-guide.md).
-
-## Обновление контейнера после изменений репозитория
-
-Launcher собирает образ автоматически только при отсутствии его тега. После `git pull` существующий
-образ нужно **пересобрать явно**. Команды ниже выполняются из корня репозитория и одинаковы
-для PowerShell и Git Bash:
+Для остановки нажми **Ctrl+C** и дождись завершения. Из другой консоли можно выполнить:
 
 ```text
-git pull --ff-only
+docker.exe stop --time 15 variko-katago-node
+```
+
+Остановка сохраняет модель, настройки и привязки. Следующий `-Run` использует их снова.
+Без привязки к сайту используй [локальные проверки](#диагностика-и-разработка).
+Этот способ запуска работает в открытой консоли; автозапуск при входе в Windows он не создаёт.
+
+## Расчёт конфигурации
+
+Калибровка сравнивает несколько настроек потоков KataGo и размера пакета на настоящем движке.
+Она помогает выбрать более быстрый вариант **в пределах заданных локальных ограничений**.
+Сначала останови обычный `-Run`: калибровка должна получить движок в своё распоряжение.
+
+| Действие | PowerShell | Git Bash |
+| --- | --- | --- |
+| Измерить и показать рекомендацию | `.\setup.cmd -Calibrate` | `./setup.sh -Calibrate` |
+| Повторить измерение и сохранить лучший вариант | `.\setup.cmd -Calibrate -Apply` | `./setup.sh -Calibrate -Apply` |
+
+Без `-Apply` настройки не меняются. При сохранении ожидай `status: calibrated` и `applied: true`;
+предыдущая конфигурация сохраняется в `.bak`. После процедуры снова запусти `-Run`.
+
+Каждый вариант получает прогрев и три измеряемые серии. Во время измерений оцени отзывчивость
+окон, браузера и ввода. Калибровка не обещает определённый процент загрузки GPU и не повышает
+сама лимиты посещений, времени или числа одновременных позиций. Базовый профиль пригоден для
+начала работы без неё. Подробности: [проверки на целевом ПК](docs/device-acceptance.md).
+
+## Регистрация устройства на сайте
+
+Укажи **основной HTTPS-адрес сайта**, например `https://site.example.test`, без пути страницы
+подключения. Это пример: замени его адресом нужного сайта.
+
+| PowerShell | Git Bash |
+| --- | --- |
+| `.\setup.cmd -Bindings add -Site https://site.example.test` | `./setup.sh -Bindings add -Site https://site.example.test` |
+
+1. Мастер создаст запрос и откроет страницу подтверждения в браузере.
+2. На сайте войди в нужный аккаунт, проверь устройство и подтверди привязку.
+3. Мастер сохранит отдельные credentials и подключится к координатору.
+4. Сайт выдаст короткое проверочное задание. Только его успешное выполнение и подтверждение
+   результата дают статус **`verified`**.
+
+Если браузер не открылся, используй показанную ссылку и код. Пароль, cookie и сессия браузера
+не передаются узлу. Если API сайта или проверка ещё не готовы, мастер покажет конкретный
+незавершённый этап; одно подтверждение в браузере ещё не доказывает выполнение анализа.
+
+После мастера запусти **`-Run`**, дождись появления устройства онлайн и отправь задание с сайта.
+Для дополнительного аккаунта повтори `-Bindings add` и подтверди нужный аккаунт в браузере.
+Новая привязка не заменяет старую. Все привязки используют один движок, одну модель и общий
+лимит ресурсов компьютера.
+
+## Менеджер привязок
+
+**Привязка** — отдельное разрешение одному аккаунту сайта использовать этот узел.
+Открой `-Manage`: меню предлагает подключение, список привязок, калибровку, doctor и отзыв.
+Для повторяемых действий есть прямые команды:
+
+| Действие | PowerShell | Git Bash |
+| --- | --- | --- |
+| Показать список | `.\setup.cmd -Bindings list` | `./setup.sh -Bindings list` |
+| Проверить привязку №1 | `.\setup.cmd -Bindings verify -Number 1` | `./setup.sh -Bindings verify -Number 1` |
+| Отозвать привязку №1 | `.\setup.cmd -Bindings revoke -Number 1` | `./setup.sh -Bindings revoke -Number 1` |
+
+Вместо `1` подставь номер из списка. Он показывает номер записи, сайт, дату подключения
+и техническое состояние, без логинов и email. Состояние хранится локально; фактическую
+доступность для задания также проверяй на сайте при работающем `-Run`.
+
+`verify` проверяет существующую привязку без новой авторизации в браузере. Для подтверждения
+нужны задание и актуальное подтверждение результата от сайта; команда не заставляет сайт
+повторно выдать пробу. При `verification_pending` или `verification_failed` сохрани вывод
+и проверь выдачу задания на координаторе — отвязка для обычного повтора не требуется.
+
+## Отвязка от сайта
+
+Выполни `-Bindings revoke -Number N` для выбранной записи. Локальный запрет сохраняется сразу:
+узел перестаёт принимать её задания, закрывает её соединение и отменяет её текущую работу.
+Слоты освобождаются после фактического завершения работы. Остальные привязки продолжают работать.
+
+Если сайт недоступен, добавь `-Offline`, например:
+
+```bash
+./setup.sh -Bindings revoke -Number 1 -Offline
+```
+
+В PowerShell используй `.\setup.cmd` с теми же аргументами. Результат `revoked_locally`
+означает локальный отзыв; `site_notification: pending_retry` — сайт пока не уведомлён.
+Обычный `-Run` повторяет уведомление. До этого запись на сайте может оставаться видимой.
+Если удаляешь локальные данные, сначала заверши отзыв на сайте или сделай это на сайте вручную:
+после очистки узлу нечем повторить уведомление.
+
+Отзыв нельзя отменить простым запуском. Для нового разрешения снова пройди `-Bindings add`
+и подтверждение в браузере. Закрытая локальная запись остаётся историей.
+
+## Обновление узла
+
+Останови работающий узел, затем из корня репозитория выполни по очереди:
+
+```text
+git pull --ff-only origin main
 docker.exe build -f deploy/Dockerfile.gpu -t variko-katago-node:gpu .
 docker.exe run --rm variko-katago-node:gpu check --smoke
 ```
 
-Продолжай к следующей команде только после успешного завершения предыдущей.
-**Точка в конце команды `build` обязательна**: она задаёт текущую папку как контекст сборки.
-Docker использует кэш неизменённых слоёв; изменённый код устанавливается в новый образ.
-См. [правила кэша Docker](https://docs.docker.com/build/cache/invalidation/).
-Для CPU замени Dockerfile на `deploy/Dockerfile`, тег — на `variko-katago-node:cpu`.
+Команды одинаковы для PowerShell и Git Bash. **Точка в конце `build` обязательна.**
+Продолжай после успешного завершения предыдущей команды. Для CPU используй `deploy/Dockerfile`
+и тег `variko-katago-node:cpu`.
 
-Если постоянный узел уже запущен, **перед обновлением** останови его в другой консоли:
-`docker.exe stop --time 15 variko-katago-node` (либо Ctrl+C в консоли запуска), дождись остановки.
-После пересборки повтори настоящий локальный `check --real-engine` из инструкции выше.
-Затем, при наличии привязки к сайту, запусти новый контейнер: Git Bash — `./setup.sh -Run`,
-PowerShell — `.\setup.cmd -Run`. Обычный `docker restart` оставляет контейнер на прежнем образе.
-Для локальных проверок без сайта постоянный `-Run` не требуется.
+Повтори [настоящую локальную проверку](#диагностика-и-разработка), затем запусти `-Run`.
+Повторная установка и регистрация не нужны: данные в `local/` сохраняются.
+Образ после `git pull` нужно пересобрать явно; обычный `docker restart` оставляет старый образ.
+Пересборка обновляет код узла. Менеджер версий KataGo и пула моделей пока не реализован.
 
-Конфигурация, привязки и скачанные engine/model находятся в смонтированном каталоге `local/`
-на ПК и сохраняются при пересборке. Повторно проходить мастер настройки не нужно.
-Пересборка обновляет код узла; управление версиями KataGo и пулом моделей остаётся отдельной задачей.
+## Сброс и удаление
 
-Normal setup downloads the pinned baseline (KataGo 1.16.5 + b18 model) from upstream as an explicit
-part of installation. It does not require full calibration. At completion it always prints how to
-start normal run and full tuning later. `setup --manual` retains the advanced existing-file path.
-No general model pool/engine-update manager is implemented; those remain separate requirements.
+Для начала с нуля: **отозвать все привязки → остановить процессы → убрать `local/` → снова
+запустить мастер**. Одной пересборки контейнера для сброса недостаточно.
+
+Рекомендуемый сброс перемещает `local/` в локальный архив внутри игнорируемого
+`artifacts/`: новая установка создаёт конфигурацию и устройство заново, а старые файлы можно
+удалить после проверки. Архив содержит секреты привязок и SSH-ключи — не публикуй его.
+
+Смотри **[пошаговую очистку и удаление](docs/cleanup.md)**: команды сброса, поведение при
+недоступном сайте, полное удаление контейнера/образа/данных и особенности нативного dev-пути.
+Docker Desktop, WSL и драйвер NVIDIA используются отдельно от узла; удалять их для сброса не нужно.
+
+## Диагностика и разработка
+
+`-Doctor` проверяет окружение хоста. Doctor в меню `-Manage` также читает настройки узла.
+Ни одна из этих проверок не изменяет конфигурацию.
+
+Синтетическая проверка протокола не требует модели и **не подтверждает работу KataGo/GPU**:
 
 ```text
-variko-katago-node setup --site https://site.example.test
-variko-katago-node bindings list
-variko-katago-node bindings add --site https://site.example.test
-variko-katago-node bindings revoke 1 --offline
-variko-katago-node run
-variko-katago-node calibrate
+docker.exe run --rm variko-katago-node:gpu check --smoke
 ```
 
-Replace the synthetic site address with your operator-selected site. The browser owns login and
-approval; the node never receives site passwords/cookies/account identity. The URL/code is shown
-for manual opening. Approved enrollment is not reported as execution verification until a matching
-site-issued compute result and receipt succeed; missing APIs have an explicit pending stage.
-See [integration handoff](docs/pairing-handoff.md) for commands, schemas and remaining site work.
+Расширенная проверка настоящего KataGo без сайта проверяет анализ, общие ресурсы, отмену
+и восстановление соединения. Сначала останови обычный узел.
 
-For local Python development:
+PowerShell:
+
+```powershell
+docker.exe run --rm --gpus all --mount "type=bind,source=$PWD,target=/workspace" variko-katago-node:gpu check --real-engine --config /workspace/local/node.toml --scenario device
+```
+
+Git Bash — с отключённым преобразованием Linux-путей:
+
+```bash
+MSYS_NO_PATHCONV=1 docker.exe run --rm --gpus all --mount "type=bind,source=$(pwd -W),target=/workspace" variko-katago-node:gpu check --real-engine --config /workspace/local/node.toml --scenario device
+```
+
+Сохрани итоговый JSON и наблюдения `nvidia-smi.exe`. Поле `real_gpu_verified: false` само
+по себе не означает неудачу: использование GPU требует сопоставления с аппаратными данными.
+Непройденные отмена/lease или расширенные проверки остаются pending.
+
+При ошибке загрузки повтори мастер: проверенные файлы используются снова. Пришли `stage`,
+`error` и `details`, сохраняя секреты локально. Linux AppImage запускается без FUSE автоматически.
+
+Разработка и локальный сайт без Docker/NVIDIA: [отдельная инструкция](docs/local-development.md),
+включая сертификат и HTTPS для `DEBUG=True`. Нативный запуск использует тот же агент.
+Для разработки Python-пакета:
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python -m pip install -r requirements.lock
-.\.venv\Scripts\python -m pip install --no-build-isolation -e .
-.\.venv\Scripts\python -m pytest -q tests
-.\.venv\Scripts\python -m variko_katago_node check --smoke
+.\.venv\Scripts\python.exe -m pip install -r requirements.lock
+.\.venv\Scripts\python.exe -m pip install --no-build-isolation -e .
+.\.venv\Scripts\python.exe -m pytest -q tests
 ```
 
-Smoke uses an explicitly synthetic subprocess and loopback WebSocket. For real KataGo use
-`check --real-engine --config local/node.toml`; `--scenario device` adds fault/restart measurements.
-Real checks require operator-selected engine/model files and their SHA-256, with no fake fallback.
+## Техническая документация
 
-## Documentation
+- [Операторские команды и ручная конфигурация](docs/operator-guide.md)
+- [Очистка, сброс и удаление](docs/cleanup.md)
+- [Локальная CPU-разработка и dev-сайт](docs/local-development.md)
+- [Windows/GPU](docs/windows-gpu.md) и [приёмка на устройстве](docs/device-acceptance.md)
+- [Критерии и evidence](docs/acceptance.md)
+- [Compute protocol 1.0.0](protocol/README.md) и [pairing protocol 1.0.0](protocol/pairing/v1/README.md)
+- [Handoff интегратору сайта](docs/pairing-handoff.md)
+- [Архитектура](docs/design.md), [план](docs/implementation-plan.md), [решения](docs/decisions.md)
+- [Контекст разработки](docs/development-handoff.md) и [требования мастера](docs/setup-wizard-requirements.md)
+- [Пакетирование и лицензии](docs/distribution.md)
 
-- [Development launch and context handoff](docs/development-handoff.md)
-- [Design and ownership](docs/design.md)
-- [Implementation plan](docs/implementation-plan.md)
-- [Acceptance criteria and evidence](docs/acceptance.md)
-- [Decisions and environment requirements](docs/decisions.md)
-- [Windows 11 GPU preparation and acceptance](docs/windows-gpu.md)
-- [Self-service setup requirements](docs/setup-wizard-requirements.md)
-- [Install, configure, doctor, start/stop/pause](docs/operator-guide.md)
-- [Executable target-machine acceptance](docs/device-acceptance.md)
-- [Packaging, licenses and consumer pins](docs/distribution.md)
-- [Protocol 1.0.0 and corpus](protocol/README.md)
+## Лицензия
 
-## Implemented local capabilities
-
-- A persistent KataGo analysis process shared by concurrent requests.
-- Progressive results, final results, targeted cancellation, and truthful execution metadata.
-- Local resource profiles, admission control, pause, and an execution watchdog.
-- An outbound connection with reconnection and session fencing.
-- Optional SSH transport initiated by the compute machine; no static home IP is required.
-- A synthetic coordinator and conformance tests that require neither a production service nor a GPU.
-
-Account permissions, provider selection, and application queues belong to the coordinator.
-The agent does not require application source code or database credentials.
-
-## License and distribution
-
-The source is licensed under [MIT](LICENSE). KataGo binaries and model weights are not included.
-Their distribution and attribution requirements will be recorded before release artifacts are
-published.
-
-The first real GPU target is Windows 11 with an NVIDIA GeForce RTX 3060 and 12 GB GDDR6.
-Docker is not installed on that target yet. The intended container deployment uses Docker Desktop
-with its WSL 2 backend; setup and device acceptance remain separate from protocol development.
+Исходный код узла — [MIT](LICENSE). Бинарные файлы KataGo и веса моделей не входят в репозиторий:
+мастер скачивает закреплённую базовую версию отдельно. Условия их распространения и атрибуция
+описаны в [документации поставки](docs/distribution.md).

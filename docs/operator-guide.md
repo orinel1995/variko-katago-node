@@ -90,7 +90,7 @@ The older manual operator path below is retained as the `setup --manual` alterna
 ## Windows host bootstrap (no host Python required)
 
 The current first-launch sequence, including site-free real checks and exact PowerShell/Git Bash
-commands, is in [README](../README.md#первый-запуск-на-windows-11--rtx-3060-без-сайта).
+commands, is in [README](../README.md#развёртка).
 Git Bash uses `./setup.sh`, which calls the same PowerShell bootstrap directly and supports
 repository paths containing spaces. All Windows switches apply unchanged. `-Doctor` prints
 human-readable commands for both shells; add `-Json` for the structured report. Host JSON keeps
@@ -105,7 +105,7 @@ A successful host check explicitly says `Host prerequisite check passed` and ret
 for the selected CPU/GPU image: an explicit `docker.exe build ...` and the matching setup launcher
 for each shell. Missing prerequisites return an empty list. Doctor never runs those commands.
 The launcher only auto-builds an absent image tag; a repository update does not replace an existing
-image. Follow [README update instructions](../README.md#обновление-контейнера-после-изменений-репозитория):
+image. Follow [README update instructions](../README.md#обновление-узла):
 stop an active node, pull fast-forward changes, rebuild the image, smoke/real-check, then create a
 new normal-run container. Bind-mounted `local/` persists. A container restart uses its old image.
 
@@ -189,6 +189,9 @@ stops admission and targets active queries; permits remain held until physical c
 Ctrl+C and service stop use the same cleanup path. Control files and configuration belong in a
 directory writable only by the node operator. Reconfiguration affects the next run; live pause
 does not rewrite saved settings. Doctor never changes profiles after an environment change.
+
+For a fresh installation or complete removal, follow [reset and cleanup](cleanup.md).
+It covers server revocation, offline notifications, private state archives and native dev data.
 
 Container commands after a successful local build:
 

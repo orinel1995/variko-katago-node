@@ -516,3 +516,20 @@ result at **10 visits**, terminated **completed** and returned to **2 free slots
 also confirmed completion in the site's streaming UI. No watchdog,
 requested budget or protocol semantics were changed to relabel failed work. This is runtime
 evidence for the chosen dev profile; broad time-limited CPU/stress acceptance remains separate.
+
+### Operator workflows and documented cleanup (2026-11-29)
+
+README now separates deployment, start/stop, optional calibration, browser registration,
+binding management/revocation and image updates. [Cleanup instructions](cleanup.md) distinguish
+local reset from server revocation, preserve an ignored private archive for a fresh setup,
+and cover offline notification, native dev data and complete removal. No new reset CLI is claimed.
+
+Documentation verification: **54 local links/anchors** across all four changed documents resolved;
+old incoming README anchors were updated; **5 PowerShell snippets** parsed.
+The exact archive snippets ran in a disposable synthetic workspace: state survived the move,
+the old location was absent, and execution from the wrong root failed before creating an archive.
+The archive location is covered by Git ignore rules. CLI help and existing menu/bootstrap options
+were checked against the documented commands; whitespace checks passed. No runtime code changed,
+so the preceding 181-test result is retained rather than presented as a new run. Actual local
+configuration, bindings and running node were preserved. Docker removal, fresh real installation
+after reset, production and hardware checks were not performed by this documentation change.
