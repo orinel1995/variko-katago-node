@@ -614,3 +614,41 @@ Full default suite: **203 passed in 159.32s**. Ruff lint/format and both schema 
 passed. Tests use synthetic errors, hosts and subprocesses, without production credentials or
 downloads. Compute/pairing schema versions and pins are unchanged. The actual development node,
 local credentials/configuration and the owner's target GPU configuration were not modified.
+
+### Re-authorization of a reused binding ID (2026-11-30)
+
+Acceptance matrix for the follow-up fix. Local evidence uses synthetic grants and an engine
+subprocess; it does not establish production or hardware acceptance.
+
+| Criterion | Regression/evidence | Status |
+| --- | --- | --- |
+| Fresh confirmed grant replaces a stale active local record atomically without changing installation ID or another binding | Store replacement/reopen regression | local pass |
+| Known request results cannot change authority; old replay cannot revive a closed grant | Request-scoped replay and mutation regressions | local pass |
+| Retired credentials, including cross-role reuse, cannot become current again | Credential history regressions | local pass |
+| A proof checked before a concurrent replacement cannot overwrite its winner | Store compare-and-swap regression | local pass |
+| Reused-ID result is validated with its new binding token before local replacement | Client current-grant and stale-result regressions | local pass |
+| Old resume, cancellation and delayed revoke cannot target the fresh grant | Client stale-operation and in-flight notification regressions | local pass |
+| Other binding's work and the single engine/resource owner survive replacement; closed authority cannot be reported verified by an old receipt | Real TLS/WSS harness with synthetic engine and supervisor regressions | local pass |
+| Home GPU production re-registration succeeds with existing vault/configuration | Owner run after updated container | pending |
+
+Focused failing tests reproduced the store collision, stale proof/operation races, cached closed
+verification and terminal-request reopening before their corresponding fixes. The strengthened
+TLS/WSS regression passed separately, then the full default suite passed: **242 passed in
+379.77s** (39 added regressions). Two fixture corrections supplied the existing GET-request
+route and waited for the negotiated session plus durable pending state before checking it.
+
+The harness reuses a remote binding ID with unchanged creation date, rotates both credentials,
+and delays old socket closure while another binding is executing. It confirms the installation
+ID, shared engine PID and resource owner survive, identical external execution IDs remain
+isolated, the shared slot limit holds, and all permits eventually release. A historical verified
+receipt cannot substitute for a fresh probe. Old-token revocation is rejected and stale local
+resume/cancel/notification cannot revoke the successor.
+
+Ruff lint/format and both schema generator checks passed; compute and pairing remain **1.0.0**
+with unchanged schemas and pins. Source/wheel builds and the artifact boundary audit passed.
+An offline isolated wheel installation passed import, same-ID renewal/replay, unchanged
+installation-ID and synthetic CLI smoke checks. Changed Markdown fences and 62 local
+links/anchors passed validation; added lines contain no known personal or production identifiers.
+The running development node and its actual configuration, credentials, installation ID and
+model files were not changed. Home GPU/container and real-site re-registration checks remain
+pending.

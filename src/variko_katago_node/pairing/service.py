@@ -193,16 +193,11 @@ class BindingService:
         deadline = time.monotonic() + seconds
         while time.monotonic() < deadline:
             row = self.store.bindings()[local_id]
+            if row["status"] in {"revoked", "authorization_denied"}:
+                return {"stage": row["status"]}
             stage = self.stages.get(local_id, "coordinator_connecting")
-            if stage in {"verified", "verification_failed"} or row["status"] in {
-                "revoked",
-                "authorization_denied",
-            }:
-                return {
-                    "stage": stage
-                    if stage in {"verified", "verification_failed"}
-                    else row["status"]
-                }
+            if stage in {"verified", "verification_failed"}:
+                return {"stage": stage}
             if self.task and self.task.done():
                 raise PairingError("binding_supervisor_failed") from self.task.exception()
             await asyncio.sleep(0.05)

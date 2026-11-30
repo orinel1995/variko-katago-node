@@ -62,10 +62,21 @@ retrieval is replayable by its request secret until expiry; replay must not allo
 No executable/model path, private SSH key or application account field may be returned.
 
 If a site reuses an opaque binding_id after revocation, re-enrollment still requires a new
-browser-confirmed request and **both new credentials**. The node accepts this only when all prior
-local records for that site/binding are revoked or permanently authorization-denied. It creates
-a separate local record and preserves the closed records; an active binding collision or reused
-closed credential is rejected. Replaying an old request cannot revive its closed authority.
+browser-confirmed request and **both new credentials**. Local status can still be active if the
+node has not observed site revocation. For a reused ID the client first validates the new binding
+token through the existing GET binding-state endpoint. It atomically creates a separate local
+record and closes prior authority for that site/ID, preserving installation identity and history.
+Neither new token may reuse any retired token, including its other role. A concurrent change of
+the matching local records invalidates the preflight snapshot and causes a bounded retry.
+
+A known request ID stays attached to its original grant: changing its binding ID, credentials,
+connection or creation time is rejected; replay cannot revive a closed record. Old resume/result/
+ack operations report closed authority. Pending revoke notifications and later operations on an
+old local record cannot target its successor. Cancellation of a durably stored grant uses that
+grant's binding token; cancellation before a local grant is known still uses the request secret.
+An already in-flight revoke retains its old token, which the server must reject after rotation.
+Closed local status takes priority over cached verification. These rules use pairing 1.0.0 fields
+and endpoints; they require no new server method, installation ID or engine/resource owner.
 
 For direct transport supply a WSS endpoint. For SSH supply only the documented host/port/technical
 SSH user/remote loopback port and pinned **ed25519 host public key**. The node generates its SSH

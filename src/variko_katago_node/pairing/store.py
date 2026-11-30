@@ -117,12 +117,18 @@ class Store:
 
     def update_request(self, rid, **changes):
         with self.transaction() as state:
-            state["requests"][rid].update(changes)
+            row = state["requests"][rid]
+            if (
+                row["stage"] in {"cancelled", "denied", "expired"}
+                and changes.get("stage", row["stage"]) != row["stage"]
+            ):
+                return
+            row.update(changes)
 
     def bindings(self):
         return self.read()["bindings"]
 
-    def add_binding(self, rid, result):
+    def add_binding(self, rid, result, *, expected_binding_ids=None):
         validate(result, "result")
         if result["request_id"] != rid:
             raise PairingError("request_mismatch")
@@ -131,23 +137,41 @@ class Store:
                 raise PairingError(state["requests"][rid]["stage"])
             site = state["requests"][rid]["site"]
             for local_id, row in state["bindings"].items():
-                if row["site"] == site and row["binding_id"] == result["binding_id"]:
-                    if row["request_id"] != rid:
-                        if row["status"] not in {"revoked", "authorization_denied"}:
-                            raise PairingError("binding_collision")
-                        if any(
-                            result[field] == row[field]
-                            for field in ("compute_token", "binding_token")
-                        ):
-                            raise PairingError("revoked_credentials_reused")
-                        # New browser-confirmed authority gets its own local record.
-                        # Never mutate or revive the closed record, even if the site
-                        # keeps its opaque binding ID across re-enrollment.
-                        continue
+                if row["site"] == site and row["request_id"] == rid:
+                    # A replay refers to its original grant, even after replacement.
+                    if any(
+                        row[field] != result[field]
+                        for field in (
+                            "binding_id",
+                            "created_at",
+                            "compute_token",
+                            "binding_token",
+                            "connection",
+                        )
+                    ):
+                        raise PairingError("result_changed")
                     return local_id
+            previous = {
+                local_id: row
+                for local_id, row in state["bindings"].items()
+                if row["site"] == site and row["binding_id"] == result["binding_id"]
+            }
+            if expected_binding_ids is not None and set(previous) != set(expected_binding_ids):
+                raise PairingError("binding_changed")
+            retired_tokens = {
+                row[field]
+                for row in previous.values()
+                for field in ("compute_token", "binding_token")
+            }
+            if any(result[field] in retired_tokens for field in ("compute_token", "binding_token")):
+                raise PairingError("revoked_credentials_reused")
             if len(state["bindings"]) >= 32:
                 raise PairingError("binding_limit_reached")
             local_id = uuid.uuid4().hex
+            for row in previous.values():
+                if row["status"] not in {"revoked", "authorization_denied"}:
+                    row["status"] = "revoked"
+                row["notify_revoke"] = False
             state["bindings"][local_id] = {
                 **copy.deepcopy(result),
                 "site": site,
@@ -165,11 +189,26 @@ class Store:
             if row["status"] not in {"revoked", "authorization_denied"}:
                 row["status"] = status
 
+    @staticmethod
+    def _superseded(rows, binding):
+        return any(
+            row["site"] == binding["site"]
+            and row["binding_id"] == binding["binding_id"]
+            and row["number"] > binding["number"]
+            for row in rows
+        )
+
+    def superseded(self, binding):
+        return self._superseded(self.bindings().values(), binding)
+
     def revoke(self, number):
         with self.transaction() as state:
             for local_id, row in state["bindings"].items():
                 if row["number"] == number:
-                    row.update(status="revoked", notify_revoke=True)
+                    row.update(
+                        status="revoked",
+                        notify_revoke=not self._superseded(state["bindings"].values(), row),
+                    )
                     return local_id
         raise PairingError("binding_not_found")
 

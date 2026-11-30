@@ -53,6 +53,10 @@ class PairingClient:
         origin(row["site"], dev_local=self.store.dev_local)
         if row["stage"] in {"cancelled", "denied", "expired"}:
             return {"stage": row["stage"]}
+        if row.get("local_id"):
+            binding = self.store.bindings()[row["local_id"]]
+            if binding["status"] in {"revoked", "authorization_denied"}:
+                return {"stage": binding["status"]}
         rid = row["request_id"]
         base = row["site"] + PREFIX + "/requests"
         body = message(
@@ -143,7 +147,10 @@ class PairingClient:
                         validate(result, "result")
                         connection = result["connection"]
                         validate_connection(connection, row["site"], dev_local=self.store.dev_local)
-                        local_id = self.store.add_binding(rid, result)
+                        local_id = await self._accept_grant(rid, result)
+                        closed = self._closed_stage(rid, local_id)
+                        if closed:
+                            return {"stage": closed}
                         operation = "registration_ack"
                         await self.http(
                             "POST",
@@ -152,6 +159,9 @@ class PairingClient:
                             data=message("ack", request_id=rid),
                         )
                         self.store.update_request(rid, stage="paired")
+                        closed = self._closed_stage(rid, local_id)
+                        if closed:
+                            return {"stage": closed}
                         return {"stage": "verification_pending", "local_id": local_id}
                     if state == "slow_down":
                         interval = min(30, interval * 2)
@@ -169,7 +179,7 @@ class PairingClient:
                             "remedy": exc.remedy
                             or "Ask the site operator to enable the pairing API, then retry or resume enrollment.",
                         }
-                    if exc.code not in {"network_unavailable", "slow_down"}:
+                    if exc.code not in {"network_unavailable", "slow_down", "binding_changed"}:
                         exc.stage = operation
                         if operation == "registration_create" and exc.code == "unauthorized":
                             exc.remedy = (
@@ -185,6 +195,40 @@ class PairingClient:
             # Preserve the durable request for explicit resume; no browser cookie/secret printed.
             raise
 
+    def _closed_stage(self, rid, local_id):
+        state = self.store.read()
+        stage = state["requests"][rid]["stage"]
+        if stage in {"cancelled", "denied", "expired"}:
+            return stage
+        status = state["bindings"][local_id]["status"]
+        return status if status in {"revoked", "authorization_denied"} else None
+
+    async def _accept_grant(self, rid, result):
+        if result["request_id"] != rid:
+            raise PairingError("request_mismatch")
+        site = self.store.read()["requests"][rid]["site"]
+        previous = {
+            local_id: row
+            for local_id, row in self.store.bindings().items()
+            if row["site"] == site and row["binding_id"] == result["binding_id"]
+        }
+        if previous and all(row["request_id"] != rid for row in previous.values()):
+            remedy = (
+                "This grant is no longer authorized. Start a new browser-confirmed enrollment; "
+                "existing local bindings are preserved."
+            )
+            try:
+                current = await self.status({**result, "site": site})
+            except PairingError as exc:
+                if exc.code != "unauthorized":
+                    raise
+                raise PairingError(
+                    "authorization_denied", details=exc.details, remedy=remedy
+                ) from None
+            if current["state"] != "active":
+                raise PairingError("authorization_denied", remedy=remedy)
+        return self.store.add_binding(rid, result, expected_binding_ids=previous)
+
     async def cancel(self, rid):
         row = self.store.read()["requests"].get(rid)
         if row is None:
@@ -193,6 +237,11 @@ class PairingClient:
         if row.get("local_id"):
             binding = self.store.bindings()[row["local_id"]]
             self.store.revoke(binding["number"])
+            try:
+                await self.notify_revoke(binding)
+            except PairingError:
+                pass
+            return  # Durable grants are revoked with their own binding token.
         try:
             await self.http(
                 "DELETE", row["site"] + PREFIX + "/requests/" + rid, token=row["secret"]
@@ -213,16 +262,19 @@ class PairingClient:
 
     async def notify_revoke(self, binding):
         outcome = "confirmed"
-        try:
-            await self.http(
-                "DELETE",
-                binding["site"] + PREFIX + "/bindings/" + binding["binding_id"],
-                token=binding["binding_token"],
-            )
-        except PairingError as exc:
-            if exc.code != "unauthorized":
-                raise
-            outcome = "authorization_denied"
+        if self.store.superseded(binding):
+            outcome = "superseded"
+        else:
+            try:
+                await self.http(
+                    "DELETE",
+                    binding["site"] + PREFIX + "/bindings/" + binding["binding_id"],
+                    token=binding["binding_token"],
+                )
+            except PairingError as exc:
+                if exc.code != "unauthorized":
+                    raise
+                outcome = "authorization_denied"
         with self.store.transaction() as state:
             state["bindings"][binding["local_id"]]["notify_revoke"] = False
         return outcome

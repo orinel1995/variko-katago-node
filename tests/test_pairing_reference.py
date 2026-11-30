@@ -29,6 +29,159 @@ async def wait_for(predicate, seconds=8):
             await asyncio.sleep(0.02)
 
 
+@pytest.mark.parametrize("closed", ["revoked", "authorization_denied"])
+@pytest.mark.parametrize("cached", ["verified", "verification_failed"])
+async def test_closed_authority_wins_over_cached_verification_stage(
+    tmp_path, fake_command, closed, cached
+):
+    from test_pairing_store_client import grant
+
+    store = Store(tmp_path)
+    request = store.new_request("https://site.example.test")
+    local_id = store.add_binding(request["request_id"], grant(request["request_id"]))
+    store.set_status(local_id, closed)
+    service = BindingService(store, Engine(fake_command), Resources(Policy()))
+    service.stages[local_id] = cached
+    assert (await service.verify(local_id, seconds=0.1))["stage"] == closed
+
+
+async def test_active_id_reauthorization_preserves_other_work_engine_and_result_fences(
+    tmp_path, fake_command, tls, monkeypatch
+):
+    from variko_katago_node.agent import Session
+
+    original_session_init = Session.__init__
+
+    def colliding_sessions(self, owner, transport):
+        original_session_init(self, owner, transport)
+        self.id = "synthetic-shared-session"
+
+    monkeypatch.setattr(Session, "__init__", colliding_sessions)
+    server_tls, client_tls = tls
+    async with PairingReference(server_tls) as reference:
+        reference.coordinator.heartbeat = 2  # Filesystem ACL updates can block this test's loop.
+        store = Store(tmp_path)
+        device_id = store.read()["device_id"]
+        http = HTTPS(client_tls)
+        enroller = PairingClient(
+            store, http=http, browser=lambda url: reference.approve(url.rsplit("/", 1)[-1])
+        )
+        first = await enroller.enroll(reference.url, tell=lambda _message: None)
+        second = await enroller.enroll(reference.url, tell=lambda _message: None)
+        old_id, other_id = first["local_id"], second["local_id"]
+        old = store.bindings()[old_id]
+        other_bid = store.bindings()[other_id]["binding_id"]
+        owner = Resources(Policy(max_concurrent=2))
+        async with BindingService(
+            store,
+            Engine([*fake_command, "--delay", "0.4"]),
+            owner,
+            client=PairingClient(store, http=http),
+            ssl_context=client_tls,
+        ) as service:
+            assert (await service.verify(old_id))["stage"] == "verified"
+            assert (await service.verify(other_id))["stage"] == "verified"
+            pid = service.runtime.engine.pid
+            other_before = store.bindings()[other_id]
+            other_node = reference.bindings[other_bid]["node"]
+            # Hold back the old status observer, like a delayed revoke notification.
+            poller = service.pollers.pop(old_id)
+            poller.cancel()
+            await asyncio.gather(poller, return_exceptions=True)
+            original_verify = reference._verify_node
+            release_check = asyncio.Event()
+            replacement = []
+
+            async def delay_fresh_check(node, binding):
+                if replacement and binding is replacement[0]:
+                    await release_check.wait()
+                await original_verify(node, binding)
+
+            reference._verify_node = delay_fresh_check
+
+            def approve_same_id(url):
+                rid = url.rsplit("/", 1)[-1]
+                prior = reference.bindings[old["binding_id"]]
+                prior["revoked"] = True  # Delay socket closure to expose stale local authority.
+                reference.approve(rid)
+                result = reference.requests[rid]["result"]
+                allocated = reference.bindings.pop(result["binding_id"])
+                result.update(binding_id=old["binding_id"], created_at=old["created_at"])
+                allocated.update(binding_id=old["binding_id"], created_at=old["created_at"])
+                allocated["verification"] = dict(prior["verification"])
+                reference.bindings[old["binding_id"]] = allocated
+                replacement.append(allocated)
+
+            proof_seen = []
+
+            async def begin_other_work(method, url, token=None, data=None):
+                response = await http(method, url, token=token, data=data)
+                if method == "GET" and "/bindings/" in url and not proof_seen:
+                    assert token != old["binding_token"]
+                    assert store.bindings()[old_id]["status"] == "verified"
+                    proof_seen.append(True)
+                    await other_node.assign(
+                        "other-inflight", budget={"maxVisits": 1, "maxTime": 10}
+                    )
+                    await other_node.wait("accepted", "other-inflight")
+                    assert owner.used == 1
+                return response
+
+            enroller.browser, enroller.http = approve_same_id, begin_other_work
+            renewed = await enroller.enroll(reference.url, tell=lambda _message: None)
+            new_id = renewed["local_id"]
+            assert proof_seen and new_id != old_id
+            assert (await service.verify(old_id))["stage"] == "revoked"
+
+            def fresh_session_unverified():
+                entry = service.runtime.entries.get(new_id)
+                current = entry[0].current if entry else None
+                return (
+                    current
+                    and current.negotiated
+                    and store.bindings()[new_id]["status"] == "verification_pending"
+                )
+
+            await wait_for(fresh_session_unverified)
+            assert store.bindings()[new_id]["status"] == "verification_pending"
+            release_check.set()
+            assert (await service.verify(new_id))["stage"] == "verified"
+            assert (await other_node.wait("terminated", "other-inflight"))["reason"] == "completed"
+            assert store.read()["device_id"] == device_id
+            assert store.bindings()[other_id] == other_before
+            assert service.runtime.engine.pid == pid
+            assert service.runtime.resources is owner
+            await wait_for(lambda: old_id not in service.runtime.entries and owner.used == 0)
+            assert len(service.runtime.entries) == 2
+
+            # A packet already sent with the retired token must not revoke the new grant.
+            with pytest.raises(PairingError, match="unauthorized"):
+                await http(
+                    "DELETE",
+                    reference.url + PREFIX + "/bindings/" + old["binding_id"],
+                    token=old["binding_token"],
+                )
+            await enroller.notify_revoke(old)
+            await enroller.cancel(old["request_id"])
+            assert reference.bindings[old["binding_id"]]["revoked"] is False
+
+            new_node = reference.bindings[old["binding_id"]]["node"]
+            assert new_node.session == other_node.session
+            for node, visits in [(other_node, 1), (new_node, 2)]:
+                await node.assign("same-ids", budget={"maxVisits": visits, "maxTime": 10})
+                await node.wait("accepted", "same-ids")
+            assert owner.used == 2
+            await new_node.assign("overflow")
+            assert (await new_node.wait("rejected", "overflow"))["reason"] == "busy"
+            for node, visits in [(other_node, 1), (new_node, 2)]:
+                assert (await node.wait("result", "same-ids"))["data"]["rootInfo"][
+                    "visits"
+                ] == visits
+                assert (await node.wait("terminated", "same-ids"))["reason"] == "completed"
+            await wait_for(lambda: owner.used == 0)
+            assert service.runtime.engine.pid == pid
+
+
 async def test_site_can_retry_failed_verification_on_the_same_connection(
     tmp_path, fake_command, tls
 ):

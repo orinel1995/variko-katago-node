@@ -174,6 +174,37 @@ with `.\setup.cmd`, in Git Bash with `./setup.sh`. A standalone `setup` can retu
 `reconfigure_required` because the saved configuration already exists; it does not repair site
 availability. Keep existing engine/model settings, calibration and bindings.
 
+## Re-enrollment after site revocation
+
+A site may keep the same opaque binding ID for the installation/account while issuing new
+credentials after fresh browser confirmation. The node validates the new binding token through
+pairing 1.0.0's existing binding-state API and atomically creates a new local grant. The previous
+record becomes closed history even if its cached status had not observed site revocation yet.
+Installation identity, other bindings, model and resource limits are preserved. Normal running
+supervision replaces only that binding's connection; another binding's work and the common
+engine continue. Old results, receipts and revoke/cancel operations cannot grant old authority
+or operate on the successor.
+
+For an existing home GPU installation, wait for current jobs to finish and stop the normal node
+with Ctrl+C. From the repository root, run these commands individually after each succeeds:
+
+```text
+git pull --ff-only origin main
+docker.exe build -f deploy/Dockerfile.gpu -t variko-katago-node:gpu .
+docker.exe run --rm variko-katago-node:gpu check --smoke
+```
+
+In Git Bash enroll again with `./setup.sh -Bindings add -Site https://site.example.test`, replacing
+the example origin with the intended site. In PowerShell use `.\setup.cmd` with the same arguments.
+If the previously confirmed request is still valid, `-Bindings add -Resume REQUEST_ID` can reuse
+it; otherwise start a fresh request and browser confirmation. Then inspect `-Bindings list` and
+start `-Run`. The fresh grant has a new local number; the old number remains revoked/denied.
+
+Do not reset `local/` or run `-Reconfigure` for this fix. The image rebuild preserves existing
+configuration, calibration, downloaded models, SSH identity and binding vault. `max_time` and
+other explicitly saved limits remain as configured. The update itself uses a normal stop/start;
+subsequent re-enrollment does not require restarting a running shared engine.
+
 ## Position time budgets
 
 New installations and manual profiles have `resources.max_time = 300` seconds per position.

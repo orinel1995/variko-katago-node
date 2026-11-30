@@ -130,7 +130,8 @@ was fixed with an actual non-admin regression; full local suite is now 173 passi
 Clean follow-up: actual site-issued CPU probe **1 visit / 5s** completed with **1 observed visit**;
 site API returned **verified**, and the owner confirmed online/device selection. A prior probe
 **20 visits / 2s** timed out and is retained as failed evidence. Safe re-enrollment with a reused
-remote ID now creates a separate local record only after closed authority and fresh credentials.
+remote ID initially allowed a separate record only after closed authority and fresh credentials;
+the re-authorization follow-up below extends that guard to a stale active local record.
 Receipt polling survives failed checks; upgrade EOF reconnects without restarting a healthy model.
 The final local suite is **181 passing tests**. Compute and pairing remain **1.0.0**, with unchanged
 schemas/fixtures/pins. On new WSS sessions the coordinator must provide fresh verification work/
@@ -163,3 +164,21 @@ site-directed remedy and a resume identity. Unknown errors do not expose raw ser
 unrecognized 403 remain authorization failures. HTTPS/proxy rejection is distinguished when
 explicitly reported. Local configuration does not need reinstallation for a site availability
 failure. Production approval, grant retrieval and compute verification remain unproven.
+
+Re-authorization follow-up: a fresh browser-confirmed grant may retain its previous binding ID.
+The client proves the new binding token is current using the existing GET binding-state API,
+then atomically stores a separate local grant and closes old authority. Local cached active status
+does not block this transition. A matching-record compare-and-swap prevents a delayed proof from
+overwriting a concurrent successor. Credentials from every previous generation/role stay fenced.
+Same-request authority cannot change, terminal request state cannot reopen after late result/ack,
+and cached verification cannot override closed authority. Old notifications and stale operations
+are suppressed; a durable grant is cancelled using its binding token. In-flight old tokens still
+require the site's existing credential-rotation rejection. Other bindings and the shared engine/
+resource owner remain running. Installation ID, configuration and vault history remain intact.
+Pairing/compute remain 1.0.0; schemas/pins and site API require no update for this fix.
+
+Home GPU update and retry commands are in the [operator guide](operator-guide.md#re-enrollment-after-site-revocation).
+Rebuild the runtime image after pulling the fix; keep `local/`, its configured time/visit limits,
+calibration, models and SSH keys. Re-register or resume the still-valid approved request, inspect
+the new local binding number and start normally. Actual production re-enrollment remains an
+operator acceptance step; reference-harness success is not a production or GPU/SSH claim.

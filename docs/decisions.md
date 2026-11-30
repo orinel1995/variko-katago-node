@@ -156,10 +156,11 @@ added to this register.
   verification with no reissued job remains distinct from successful analysis acceptance.
 
 - Closed local authority is preserved as a tombstone. A new browser-confirmed request may reuse
-  a remote binding_id only with both fresh credentials and when every prior local record is
-  revoked/authorization-denied; it gets a new local ID/number. Active records are never replaced,
-  and replay of old authority stays closed. This resolves safe site re-enrollment without adding
-  account identity, changing wire fields or loading another model/resource owner.
+  a remote binding_id with two fresh credentials; it gets a new local ID/number. The reused-ID
+  grant is checked through its new binding token before atomic local replacement. Prior records
+  are closed even when their cached status was still active after site revocation. Replay stays
+  attached to its original grant. Installation identity, unrelated bindings and the engine/resource
+  owner are preserved; no account identity or wire field is added.
 - Verification failure is a check outcome, not revoked access. A running owner continues bounded
   status polling so a fresh completed attempt and matching current-session receipt can recover.
   Permanent authorization refusal still stops work/reconnect; failed status is reported truthfully.
@@ -190,3 +191,13 @@ added to this register.
   bodies and unrelated fields are ignored, response streams are closed, and credentials/account
   data are not echoed. The client preserves resume state and gives site-directed remedies.
   Browser authentication remains subsequent to anonymous create; wire schemas/pins are unchanged.
+
+- Re-authorization follow-up (2026-11-30): the initial closed-record collision guard could reject
+  a valid fresh grant while local status lagged behind site revocation. Replacement now closes
+  that gap atomically, rejects credential reuse across all prior generations/roles and checks the
+  preflight's matching local record IDs under the store lock. This prevents a delayed proof from
+  overwriting a concurrently stored grant. Same-request authority fields are immutable.
+  Old notification snapshots and stale local revoke/cancel/resume operations cannot act on a
+  successor; known-grant cancellation uses its binding token. Terminal request state survives late
+  result/ack responses, and closed binding status wins over cached verification. No storage reset,
+  installation ID change, shared-engine restart or pairing/compute version change is required.
