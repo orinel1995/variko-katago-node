@@ -87,6 +87,15 @@ local_engine_pending, coordinator_connecting, verification_api_pending, site_tem
 ssh_runtime_pending, verified, denied, cancelled, expired and authorization_denied. Missing Variko
 server endpoints/approval UI remain **integration pending**, not a successful connection.
 
+HTTP error bodies are untrusted diagnostic input, not binding grants. The client reads at most
+64 KiB and recognizes only technical `pairing_unavailable` and `https_required` values from
+`code`/`error_code`; other text and fields are never copied into diagnostics. HTTP 403 with
+`pairing_unavailable` means API availability is pending, not denied account credentials. HTTP 403
+with `https_required` points to HTTPS/proxy recognition. HTTP 401 and other 403 responses retain
+authorization-failure semantics. The CLI includes the HTTP status and recognized reason and
+keeps the request resumable when API availability is pending. These local diagnostics do not
+change wire schemas/version or weaken browser approval, request-secret or TLS requirements.
+
 ## Multiple bindings and revocation
 
 The private local vault stores only technical bindings; ordinary list: stable entry number, site,

@@ -182,3 +182,11 @@ added to this register.
   Accepted budgets expose local reductions. Time is a maximum: earlier visit-limited completion
   is allowed. Engine budget forwarding, bounded watchdog overhead, leases and protocol 1.0.0
   are unchanged; long work requires coordinator renewal and appropriate end-to-end waiting.
+
+- Pairing HTTP refusal diagnostics retain only numeric status and closed technical reason codes.
+  A bounded, valid JSON 403 response with `pairing_unavailable` maps to the existing API-pending
+  stage rather than permanent authorization denial; 401 and unknown 403 remain denied. Explicit
+  `https_required` points to HTTPS/proxy recognition. Arbitrary text, malformed/duplicate/oversized
+  bodies and unrelated fields are ignored, response streams are closed, and credentials/account
+  data are not echoed. The client preserves resume state and gives site-directed remedies.
+  Browser authentication remains subsequent to anonymous create; wire schemas/pins are unchanged.

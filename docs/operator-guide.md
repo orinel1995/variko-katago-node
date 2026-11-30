@@ -154,6 +154,26 @@ private file, never in TOML, command arguments or diagnostics. Windows uses an o
 POSIX uses mode 0600. Prior credential files are retained for rollback and should be removed by
 the operator only after retiring the corresponding `.bak` configuration. Never commit `local/`.
 
+## Registration stops before opening the browser
+
+The machine's first POST to `/api/node-pairing/v1/requests` is anonymous. Browser login and
+account permissions are evaluated on the subsequent confirmation page. A site session in an
+already open browser is not sent by the launcher or container.
+
+For `registration_api_pending`, inspect `operation`, `details.http_status` and the allowlisted
+`details.server_error_code`. HTTP 403 / `pairing_unavailable` means the site rejected the request
+through an availability gate: ask its operator to check pairing/provisioning configuration.
+The response alone does not identify which deployment setting is missing. An ordinary 401/403
+at `registration_create` instead calls for checking anonymous API access/CSRF policy. With
+`https_required` despite an HTTPS URL, the operator should check reverse-proxy HTTPS recognition.
+Do not transfer browser cookies or passwords to the node.
+
+After the site is ready, rerun `-Bindings add -Site https://site.example.test`, replacing the
+example origin, or use `-Bindings add -Resume REQUEST_ID` before expiry. In PowerShell prefix
+with `.\setup.cmd`, in Git Bash with `./setup.sh`. A standalone `setup` can return
+`reconfigure_required` because the saved configuration already exists; it does not repair site
+availability. Keep existing engine/model settings, calibration and bindings.
+
 ## Position time budgets
 
 New installations and manual profiles have `resources.max_time = 300` seconds per position.

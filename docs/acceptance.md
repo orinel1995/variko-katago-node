@@ -583,3 +583,34 @@ hardware evidence; this development machine did not run the GPU/container check.
 
 Only acceptance documentation changed for this report; no new runtime test or image build is
 claimed on the development machine.
+
+### Production create gate and safe HTTP diagnostics (2026-11-30)
+
+The owner's production enrollment stopped at `registration_create` before any confirmation URL
+or code was returned. A bounded public-API investigation observed GET 405, OPTIONS 200, an invalid
+empty POST 400, and a valid anonymous create **403 / `pairing_unavailable`**. The cancellation
+attempt met the same 403 gate; confirmed cancellation is not claimed. No browser approval,
+credential retrieval or compute connection was performed in that diagnostic attempt. The exact
+unavailable server setting is unknown; production enrollment/verification remains **pending**.
+No private application source or production diagnostic credentials were used.
+
+The node previously flattened all 401/403 responses to `unauthorized`, losing the server's
+technical reason and suggesting local setup. The HTTP adapter now retains only numeric status
+and two recognized technical reasons from bounded JSON, closes error responses, and ignores
+raw text and unrelated fields. A known availability 403 enters existing API-pending/resume flow;
+ordinary auth denial and TLS verification remain intact. Reconfiguration is not a remedy for
+this site-side gate.
+
+| Criterion | Evidence | Status |
+| --- | --- | --- |
+| Known availability refusal becomes pending with HTTP reason, remedy and resume identity; browser remains unopened | HTTPError adapter, client and CLI regressions | local pass |
+| 401 and unknown 403 keep authorization failure semantics | Adapter and CLI regressions | local pass |
+| Explicit HTTPS-required 403 points to proxy recognition | Adapter and CLI regressions | local pass |
+| Unknown/malformed/duplicate/oversized/HTML errors cannot echo text or override denial; streams close | Bounded parsing/privacy regressions | local pass |
+| Production confirms device, returns grant and completes site-issued work | Operator retry after site availability fix | pending |
+
+Focused RED: **13 failed** before implementation. Related tests: **29 passed in 33.53s**.
+Full default suite: **203 passed in 159.32s**. Ruff lint/format and both schema generator checks
+passed. Tests use synthetic errors, hosts and subprocesses, without production credentials or
+downloads. Compute/pairing schema versions and pins are unchanged. The actual development node,
+local credentials/configuration and the owner's target GPU configuration were not modified.

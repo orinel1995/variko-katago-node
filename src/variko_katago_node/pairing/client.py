@@ -164,9 +164,19 @@ class PairingClient:
                             "stage": "registration_api_pending",
                             "operation": operation,
                             "resume_request": rid,
+                            "code": exc.code,
+                            "details": exc.details,
+                            "remedy": exc.remedy
+                            or "Ask the site operator to enable the pairing API, then retry or resume enrollment.",
                         }
                     if exc.code not in {"network_unavailable", "slow_down"}:
                         exc.stage = operation
+                        if operation == "registration_create" and exc.code == "unauthorized":
+                            exc.remedy = (
+                                "The site rejected anonymous registration creation. Ask its operator "
+                                "to check API access/CSRF policy; browser login happens only after "
+                                "creation. Keep the local configuration."
+                            )
                         raise
                     interval = min(30, max(interval * 2, 0.1))
                 await self.sleep(min(interval, max(0, deadline - self.clock())))

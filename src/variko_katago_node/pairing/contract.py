@@ -9,9 +9,10 @@ MAX_BYTES = 65536
 
 
 class PairingError(ValueError):
-    def __init__(self, code, stage="pairing"):
+    def __init__(self, code, stage="pairing", *, details=None, remedy=None):
         super().__init__(code)
         self.code, self.stage = code, stage
+        self.details, self.remedy = details or {}, remedy
 
 
 def loopback_url(url):

@@ -150,3 +150,16 @@ preserved: operators must change it deliberately for the full range. Earlier com
 accepted visits is valid and visible through requested/accepted/observed work. Keep renewing
 leases, dispatch by free position slots and allow queue/final-delivery overhead separately.
 No compute/pairing schema, fixture or pin change is required.
+
+Production enrollment diagnostic follow-up: a correct anonymous create was rejected with
+HTTP **403 / `pairing_unavailable`**, before a browser URL/code was returned. The exact unavailable
+server setting is not established by that response. Check the create availability/provisioning
+gate and deployment configuration; keep account authorization on browser confirmation and never
+require the node to borrow that browser's cookie/session. An empty invalid body returned 400,
+so the endpoint's mere existence is not proof that valid creates are enabled.
+
+The public client now reports this as `registration_api_pending`, with safe HTTP status/reason,
+site-directed remedy and a resume identity. Unknown errors do not expose raw server text; 401 and
+unrecognized 403 remain authorization failures. HTTPS/proxy rejection is distinguished when
+explicitly reported. Local configuration does not need reinstallation for a site availability
+failure. Production approval, grant retrieval and compute verification remain unproven.
