@@ -98,11 +98,20 @@ async def wait_running(store, local_id, seconds):
 
 async def verify_binding(config_path, directory, number):
     config = load_config(config_path)
-    await asyncio.to_thread(verify_engine_files, config)
     store = configured_store(config_path, directory)
-    local_id = next((k for k, row in store.bindings().items() if row["number"] == number), None)
-    if local_id is None:
+    row = next((row for row in store.bindings().values() if row["number"] == number), None)
+    if row is None:
         raise PairingError("binding_not_found")
+    local_id = row["local_id"]
+    if row["status"] == "revoked":
+        return {"stage": "revoked"}
+    authorization = {}
+    if row["status"] == "authorization_denied":
+        outcome = await PairingClient(store).retry_authorization(row)
+        if outcome != "paired":
+            return {"stage": outcome}
+        authorization = {"authorization": "rechecked_active"}
+    await asyncio.to_thread(verify_engine_files, config)
     try:
         async with BindingService(
             store,
@@ -110,11 +119,11 @@ async def verify_binding(config_path, directory, number):
             Resources(config.policy),
             tunnels=Tunnels(Path(directory) / "ssh"),
         ) as service:
-            return await service.verify(local_id)
+            return {**await service.verify(local_id), **authorization}
     except PairingError as exc:
         if exc.code != "device_already_running":
             raise
-        return await wait_running(store, local_id, 20)
+        return {**await wait_running(store, local_id, 20), **authorization}
 
 
 async def revoke_binding(directory, number, *, offline=False, config_path=None):

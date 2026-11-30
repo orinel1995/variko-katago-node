@@ -161,7 +161,7 @@ class Tunnels:
                     "process": process,
                     "tree": tree,
                     "refs": set(),
-                    "endpoint": f"ws://127.0.0.1:{port}",
+                    "endpoint": f"ws://127.0.0.1:{port}/agent/v1",
                 }
                 try:
                     async with asyncio.timeout(self.connect_timeout):

@@ -29,6 +29,116 @@ async def wait_for(predicate, seconds=8):
             await asyncio.sleep(0.02)
 
 
+async def test_http_denial_detaches_old_session_and_clears_cached_verification(
+    tmp_path, fake_command
+):
+    from test_pairing_store_client import grant
+
+    from variko_katago_node.reference.coordinator import Coordinator
+
+    store = Store(tmp_path)
+    request = store.new_request("https://site.example.test")
+    local_id = store.add_binding(request["request_id"], grant(request["request_id"]))
+    allowed = False
+
+    async def http(*_args, **_kwargs):
+        if not allowed:
+            raise PairingError("unauthorized")
+        from variko_katago_node.pairing.contract import message
+
+        return message(
+            "binding_state",
+            binding_id="binding_one",
+            state="active",
+            verification={"state": "pending"},
+        )
+
+    client = PairingClient(store, http=http)
+    service = BindingService(store, Engine(fake_command), Resources(Policy()), client=client)
+    async with Coordinator() as peer, service.runtime:
+        await service.runtime.add(local_id, peer.url, peer.token)
+        node = await peer.next_node()
+        await node.wait("availability")
+        pid = service.runtime.engine.process.pid
+        service.stages[local_id] = "verified"
+        await service._poll(local_id)
+        assert store.bindings()[local_id]["status"] == "authorization_denied"
+        assert local_id not in service.runtime.entries
+        await node.socket.wait_closed()
+        assert service.runtime.engine.process.pid == pid
+        allowed = True
+        assert await client.retry_authorization(store.bindings()[local_id]) == "paired"
+        assert (await service.verify(local_id, seconds=0.05))["stage"] != "verified"
+
+
+async def test_explicit_verify_recovers_denied_current_binding_with_existing_owner(
+    tmp_path, fake_command, tls, monkeypatch
+):
+    from types import SimpleNamespace
+
+    from test_pairing_store_client import grant
+
+    from variko_katago_node.pairing import commands
+
+    server_tls, client_tls = tls
+    async with PairingReference(server_tls) as reference:
+        reference.coordinator.heartbeat = 2
+        store = Store(tmp_path / "pairing")
+        old = store.new_request(reference.url)
+        old_id = store.add_binding(old["request_id"], grant(old["request_id"], "retired_binding"))
+        store.revoke(1)
+        client = PairingClient(
+            store,
+            http=HTTPS(client_tls),
+            browser=lambda url: reference.approve(url.rsplit("/", 1)[-1]),
+        )
+        current = await client.enroll(reference.url, tell=lambda _m: None)
+        local_id = current["local_id"]
+        neighbour = await client.enroll(reference.url, tell=lambda _m: None)
+        neighbour_id = neighbour["local_id"]
+        before = store.read()
+        rejected = True
+        authorize = reference.coordinator.authorize
+        token = before["bindings"][local_id]["compute_token"]
+        reference.coordinator.authorize = lambda authorization: (
+            authorize(authorization) and not (rejected and authorization == "Bearer " + token)
+        )
+        config = SimpleNamespace(
+            engine=SimpleNamespace(command=lambda: fake_command), policy=Policy()
+        )
+        monkeypatch.setattr(commands, "load_config", lambda _path: config)
+        monkeypatch.setattr(commands, "configured_store", lambda *_args: store)
+        monkeypatch.setattr(commands, "verify_engine_files", lambda _config: None)
+        monkeypatch.setattr(commands, "PairingClient", lambda _store: client)
+
+        async with BindingService(
+            store,
+            Engine(fake_command),
+            Resources(Policy()),
+            client=client,
+            ssl_context=client_tls,
+        ) as service:
+            assert (await service.verify(neighbour_id))["stage"] == "verified"
+            await wait_for(lambda: store.bindings()[local_id]["status"] == "authorization_denied")
+            pid = service.runtime.engine.process.pid
+            rejected = False
+            outcome = await commands.verify_binding(tmp_path / "node.toml", store.directory, 2)
+            assert outcome["stage"] == "verified"
+            assert outcome["authorization"] == "rechecked_active"
+            assert store.read()["device_id"] == before["device_id"]
+            assert store.bindings()[old_id] == before["bindings"][old_id]
+            assert store.bindings()[local_id]["compute_token"] == token
+            assert service.runtime.engine.process.pid == pid
+            other = reference.bindings[store.bindings()[neighbour_id]["binding_id"]]["node"]
+            await other.assign("after-recovery", budget={"maxVisits": 1, "maxTime": 5})
+            await other.wait("accepted", "after-recovery")
+            assert (await other.wait("terminated", "after-recovery"))["reason"] == "completed"
+            assert service.runtime.resources.used == 0
+            assert (await commands.verify_binding(tmp_path / "node.toml", store.directory, 1)) == {
+                "stage": "revoked"
+            }
+
+
 @pytest.mark.parametrize("closed", ["revoked", "authorization_denied"])
 @pytest.mark.parametrize("cached", ["verified", "verification_failed"])
 async def test_closed_authority_wins_over_cached_verification_stage(

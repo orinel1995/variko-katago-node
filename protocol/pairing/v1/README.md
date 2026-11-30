@@ -84,7 +84,18 @@ identity locally and sends only the public key in `create`; the private key is n
 The site provisions restricted forwarding access. Shared device tunnels/keys must not be removed
 server-side while another live binding depends on them. The node enforces strict host checking,
 batch mode, loopback local forwarding, and reference-counted process ownership. No inbound home
-port/static IP is needed. SSH host/runtime availability remains a separately measured gate.
+port/static IP is needed. The forwarded compute URL is
+`ws://127.0.0.1:<local-port>/agent/v1`; an open forwarding port alone does not establish a compute
+session. The client must exchange hello/welcome on that route. SSH host/runtime availability
+remains a separately measured gate.
+
+An explicit local `bindings verify` may retry a stored `authorization_denied` grant after the
+existing HTTPS binding-state endpoint authenticates its binding token and reports active authority.
+This retries the same credentials, not browser registration. A locked store comparison rejects
+concurrent revoke/replacement and terminal registration requests. Locally revoked or superseded
+grants cannot be restored; unavailable or denied proof leaves local denial intact. Normal background
+supervision does not automatically retry permanently denied authority. These are local recovery
+rules using the existing 1.0.0 messages and endpoints.
 
 After connection the coordinator sends a short **synthetic position** through the existing compute
 protocol. The node uses its actual selected engine/model and local caps. The site must receive a

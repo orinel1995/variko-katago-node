@@ -15,6 +15,94 @@ TRANSPORT = {
 }
 
 
+async def test_tunnel_endpoint_negotiates_agent_path_with_real_websocket(tmp_path, fake_command):
+    from variko_katago_node.agent import Agent, Backoff
+    from variko_katago_node.engine import Engine
+    from variko_katago_node.reference.coordinator import Coordinator
+    from variko_katago_node.resources import Policy, Resources
+
+    class RoutedCoordinator(Coordinator):
+        async def _handle(self, socket):
+            if socket.request.path != "/agent/v1":
+                await socket.close(code=4403, reason="route_required")
+                return
+            await super()._handle(socket)
+
+    relay = None
+    forwarding = set()
+
+    async with RoutedCoordinator() as peer:
+
+        async def forward(reader, writer):
+            forwarding.add(asyncio.current_task())
+            remote_writer = None
+            pumps = []
+            try:
+                remote_reader, remote_writer = await asyncio.open_connection("127.0.0.1", peer.port)
+
+                async def pump(source, destination):
+                    while data := await source.read(65536):
+                        destination.write(data)
+                        await destination.drain()
+
+                pumps = [
+                    asyncio.create_task(pump(reader, remote_writer)),
+                    asyncio.create_task(pump(remote_reader, writer)),
+                ]
+                await asyncio.wait(pumps, return_when=asyncio.FIRST_COMPLETED)
+            finally:
+                for task in pumps:
+                    task.cancel()
+                await asyncio.gather(*pumps, return_exceptions=True)
+                for stream in (writer, remote_writer):
+                    if stream:
+                        stream.close()
+                        await stream.wait_closed()
+                forwarding.discard(asyncio.current_task())
+
+        async def spawn(args):
+            nonlocal relay
+            assert "StrictHostKeyChecking=yes" in args
+            assert "HostKeyAlgorithms=ssh-ed25519" in args
+            assert "IdentitiesOnly=yes" in args
+            forward_spec = args[args.index("-L") + 1].split(":")
+            assert forward_spec[0] == forward_spec[2] == "127.0.0.1"
+            assert int(forward_spec[3]) == peer.port
+            relay = await asyncio.start_server(forward, "127.0.0.1", int(forward_spec[1]))
+            # Simulated SSH child plus real loopback TCP forwarding; no SSH server is required.
+            return await asyncio.create_subprocess_exec(
+                fake_command[0], "-c", "import time; time.sleep(60)"
+            )
+
+        key = tmp_path / "identity"
+        key.write_text("synthetic-placeholder-only")
+        pool = Tunnels(tmp_path, key_path=key, spawn=spawn, readiness=lambda _p: True)
+        endpoint = await pool.acquire("two", {**TRANSPORT, "remote_port": peer.port})
+        engine = Engine(fake_command)
+        await engine.start()
+        agent = Agent(engine, Resources(Policy()))
+        stop = asyncio.Event()
+        task = asyncio.create_task(
+            agent.run(endpoint, peer.token, stop, backoff=Backoff(0.01, 0.05))
+        )
+        try:
+            node = await peer.next_node(timeout=2)
+            await node.wait("availability")
+            assert node.hello["type"] == "hello"
+            assert agent.current.negotiated
+            assert node.socket.request.path == "/agent/v1"
+        finally:
+            stop.set()
+            await asyncio.gather(task, return_exceptions=True)
+            await pool.close()
+            if relay:
+                relay.close()
+                await relay.wait_closed()
+            for connection in list(forwarding):
+                connection.cancel()
+            await asyncio.gather(*forwarding, return_exceptions=True)
+
+
 @pytest.fixture(autouse=True)
 async def cleanup_tunnel_helpers(monkeypatch):
     pools = []

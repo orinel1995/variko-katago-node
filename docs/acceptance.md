@@ -652,3 +652,45 @@ links/anchors passed validation; added lines contain no known personal or produc
 The running development node and its actual configuration, credentials, installation ID and
 model files were not changed. Home GPU/container and real-site re-registration checks remain
 pending.
+
+### SSH compute route and explicit authorization retry (2026-11-30)
+
+The operator reported an active site grant but no compute sessions: the SSH forwarding URL
+omitted the coordinator's `/agent/v1` route. The site eventually marked its check failed after
+its ACK deadline. This report is not evidence that KataGo received or failed a query.
+
+| Criterion | Regression/evidence | Status |
+| --- | --- | --- |
+| The endpoint returned by SSH acquisition negotiates hello/welcome on `/agent/v1` | Real WebSocket client through a loopback TCP relay; path-gated coordinator | local pass |
+| Strict host pinning, loopback-only forwarding and shared tunnel references remain enforced | SSH argument/refcount regressions | local pass |
+| Explicit verify can retry a denied current grant only after its binding credential proves active authority | Recovery regression through the existing HTTPS API | local pass |
+| Local revoke, terminal requests, superseded grants and a revoke racing the proof cannot be restored | Store/client recovery fences | local pass |
+| Recovery preserves installation ID, other bindings and the existing shared engine | Runtime recovery regression | local pass |
+| Home GPU reconnects the existing grant and completes a fresh site-issued probe | Owner and site integrator after image update | pending |
+
+Route RED: **1 failed in 3.07s** before the URL change; tunnel suite GREEN: **5 passed in 1.14s**.
+The injected SSH process supplies a real loopback TCP relay to a path-gated WebSocket coordinator.
+The actual agent sends hello, receives welcome and announces availability. Other paths close with
+4403 before hello. This proves route negotiation, not a real SSH-server or GPU/container check.
+
+Authorization-retry RED: **14 failed in 86.58s**; GREEN: **14 passed in 73.51s**. A further
+HTTP-denial regression failed before targeted detachment/cache cleanup. Its final focused pair
+with the TLS recovery scenario passed: **2 passed in 16.71s**. One intermediate Windows run
+reported `local_store_unavailable` while observing a neighbour; the diagnostic rerun passed and
+no unrelated vault-read change is claimed.
+
+The TLS harness uses revoked record 1, denied record 2 and a live neighbour. Explicit verify
+authenticates with record 2's binding token through the existing API, uses the already running
+owner, completes a fresh probe and preserves the engine PID, installation ID and credentials.
+Record 1's stored fields remain unchanged; the neighbour subsequently completes its own work
+and all resource permits release. Denial cleanup also fences stale cached verification and
+prevents reconnection while targeted cleanup is pending. Permanent background auth retries
+remain disabled; an explicit retry is not proof of completed computation.
+
+Final full default suite: **258 passed in 391.19s** (16 added regressions), on the final source.
+
+Ruff lint/format (95 files), both schema generators, source/wheel builds, artifact boundary audit
+and offline isolated wheel smoke/retry checks passed. Pairing/compute schemas and pins stay
+**1.0.0**. Changed Markdown fences and 62 local links/anchors passed validation. Actual local
+configuration/vault/runtime were not changed; real SSH/container/GPU and production reconnect
+plus fresh site-probe acceptance remain pending.

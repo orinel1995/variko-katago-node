@@ -260,6 +260,21 @@ class PairingClient:
             raise PairingError("binding_mismatch")
         return response
 
+    async def retry_authorization(self, binding):
+        """Explicit retry only: the binding credential must still prove active authority."""
+        if binding["status"] != "authorization_denied" or self.store.superseded(binding):
+            return binding["status"]
+        try:
+            response = await self.status(binding)
+        except PairingError as exc:
+            if exc.code == "unauthorized":
+                return "authorization_denied"
+            raise
+        if response["state"] == "revoked":
+            await asyncio.to_thread(self.store.revoke, binding["number"])
+            return "revoked"
+        return await asyncio.to_thread(self.store.retry_authorization, binding)
+
     async def notify_revoke(self, binding):
         outcome = "confirmed"
         if self.store.superseded(binding):

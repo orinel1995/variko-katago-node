@@ -189,6 +189,22 @@ class Store:
             if row["status"] not in {"revoked", "authorization_denied"}:
                 row["status"] = status
 
+    def retry_authorization(self, binding):
+        """Commit an explicit, HTTPS-proven retry without reopening retired authority."""
+        with self.transaction() as state:
+            row = state["bindings"].get(binding["local_id"])
+            if (
+                row != binding
+                or row["status"] != "authorization_denied"
+                or self._superseded(state["bindings"].values(), row)
+            ):
+                raise PairingError("binding_changed")
+            request = state["requests"][row["request_id"]]
+            if request["stage"] in {"cancelled", "denied", "expired"}:
+                raise PairingError(request["stage"])
+            row["status"] = "paired"
+            return row["status"]
+
     @staticmethod
     def _superseded(rows, binding):
         return any(

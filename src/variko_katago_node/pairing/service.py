@@ -26,6 +26,7 @@ class BindingService:
         self.retry_after = {}
         self.retry_delay = {}
         self.notification_retries = {}
+        self.denying = set()
         self.lease = ExecutionLease(store.directory)
 
     async def __aenter__(self):
@@ -68,6 +69,8 @@ class BindingService:
         while not self.stop.is_set():
             bindings = self.store.bindings()
             for local_id, binding in bindings.items():
+                if local_id in self.denying:
+                    continue
                 if binding["status"] in {"revoked", "authorization_denied"}:
                     await self.runtime.remove(local_id)
                     task = self.pollers.pop(local_id, None)
@@ -90,7 +93,7 @@ class BindingService:
                         await asyncio.gather(poller, return_exceptions=True)
                     await self.tunnels.release(local_id)
                 if self.runtime.denied(local_id):
-                    await asyncio.to_thread(self.store.set_status, local_id, "authorization_denied")
+                    await self._deny(local_id)
                     continue
                 if local_id not in self.runtime.entries:
                     connection = binding["connection"]
@@ -118,6 +121,10 @@ class BindingService:
                             continue
                     else:
                         endpoint = connection["endpoint"]
+                    if local_id in self.denying:
+                        if self.tunnels and connection["transport"] == "ssh":
+                            await self.tunnels.release(local_id)
+                        continue
                     await self.runtime.add(
                         local_id,
                         endpoint,
@@ -132,6 +139,26 @@ class BindingService:
                     self.stages[local_id] = "coordinator_connecting"
                     self.pollers[local_id] = asyncio.create_task(self._poll(local_id))
             await asyncio.sleep(0.05)
+
+    async def _deny(self, local_id):
+        if local_id in self.denying:
+            return
+        self.denying.add(local_id)
+        try:
+            # Detach before publishing a retryable denial. Keep the supervisor from
+            # recreating the connection while targeted cleanup is still running.
+            await self.runtime.remove(local_id)
+            task = self.pollers.get(local_id)
+            if task and task is not asyncio.current_task():
+                self.pollers.pop(local_id, None)
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+            if self.tunnels:
+                await self.tunnels.release(local_id)
+            self.stages.pop(local_id, None)
+            await asyncio.to_thread(self.store.set_status, local_id, "authorization_denied")
+        finally:
+            self.denying.discard(local_id)
 
     async def _poll(self, local_id):
         delay = 0.1
@@ -179,7 +206,7 @@ class BindingService:
                 delay = 2
             except PairingError as exc:
                 if exc.code == "unauthorized":
-                    await asyncio.to_thread(self.store.set_status, local_id, "authorization_denied")
+                    await self._deny(local_id)
                     return
                 self.stages[local_id] = (
                     "verification_api_pending"

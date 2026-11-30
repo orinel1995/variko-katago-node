@@ -182,3 +182,16 @@ Rebuild the runtime image after pulling the fix; keep `local/`, its configured t
 calibration, models and SSH keys. Re-register or resume the still-valid approved request, inspect
 the new local binding number and start normally. Actual production re-enrollment remains an
 operator acceptance step; reference-harness success is not a production or GPU/SSH claim.
+
+SSH route follow-up: the endpoint passed from `Tunnels.acquire` to the compute agent now includes
+`/agent/v1`. The regression uses an actual WebSocket client/hello/welcome through simulated SSH
+TCP forwarding and a coordinator that closes other paths before hello. This does not claim a
+real SSH-server/container/GPU run. Host-key pins, local/remote loopback targets and credential
+separation remain enforced. No pairing/compute version or schema changes are needed.
+
+For an existing active site grant, follow [transport recovery](operator-guide.md#retry-an-existing-grant-after-a-transport-fix).
+If local status became `authorization_denied`, explicit verify proves the existing binding token
+over HTTPS before retrying the same grant under a store snapshot fence. A revoked historical
+record cannot recover. Start the updated normal runtime and have the site issue a fresh probe to
+the same current grant; do not reset the vault or repeat registration for this transport failure.
+Production reconnect and a fresh completed receipt remain pending operator/integrator evidence.

@@ -174,6 +174,33 @@ with `.\setup.cmd`, in Git Bash with `./setup.sh`. A standalone `setup` can retu
 `reconfigure_required` because the saved configuration already exists; it does not repair site
 availability. Keep existing engine/model settings, calibration and bindings.
 
+## Retry an existing grant after a transport fix
+
+Stop the old runtime, fast-forward the repository and rebuild the selected container image.
+Keep `local/`, its vault, SSH keys, calibration and installation ID. For the GPU image:
+
+```bash
+git pull --ff-only origin main
+docker.exe build -f deploy/Dockerfile.gpu -t variko-katago-node:gpu .
+./setup.sh -Bindings list
+./setup.sh -Bindings verify -Number 2
+./setup.sh -Run
+```
+
+Use the actual current record number. In PowerShell use `.\setup.cmd` instead of `./setup.sh`.
+`verify` is an explicit retry: if the record is `authorization_denied`, its existing binding token
+must first authenticate to HTTPS and prove the remote grant is active. The store then compares
+the unchanged snapshot and rejects local revocation, terminal requests or a newer grant. Revoked
+historical records stay revoked; no browser confirmation or credential replacement occurs.
+Automatic supervision still stops on permanent authentication denial.
+
+The SSH URL includes `/agent/v1` after its loopback forwarding port. It is derived at runtime,
+so existing saved SSH grants need no migration. Strict SSH host-key checking
+and loopback-only forwarding remain required. Real SSH connectivity is a separate operator check.
+The site may retain an earlier `verification_failed` until it issues a new probe; `verify` does
+not enqueue one. Leave `-Run` active while the site retries the existing grant and wait for a
+fresh completed result/receipt. A pending or failed old receipt is not verified success.
+
 ## Re-enrollment after site revocation
 
 A site may keep the same opaque binding ID for the installation/account while issuing new

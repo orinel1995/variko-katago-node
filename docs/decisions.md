@@ -201,3 +201,13 @@ added to this register.
   successor; known-grant cancellation uses its binding token. Terminal request state survives late
   result/ack responses, and closed binding status wins over cached verification. No storage reset,
   installation ID change, shared-engine restart or pairing/compute version change is required.
+
+- SSH compute route follow-up (2026-11-30): a forwarded TCP socket is not a negotiated agent
+  session. The node appends the fixed `/agent/v1` route to the SSH loopback WebSocket URL, retaining
+  strict ed25519 host pins and reference-counted loopback forwarding. Pairing/compute schemas and
+  versions stay 1.0.0. Explicit `bindings verify` may retry a denied current grant only after HTTPS
+  binding-token proof plus an atomic unchanged-record check; local revoke, supersession and
+  terminal requests remain final for that grant. Background permanent-denial retries remain off.
+  The runtime removes a denied connection before publishing its durable denied state, so an
+  explicit retry cannot inherit the old failed connection task. Site probe scheduling stays
+  coordinator-owned; a previous failed receipt cannot establish new successful execution.

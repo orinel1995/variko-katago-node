@@ -121,7 +121,13 @@ def parser():
     )
     actions = bindings.add_subparsers(dest="binding_action", required=True)
     for name in ["add", "list", "revoke", "cancel", "verify"]:
-        action = actions.add_parser(name)
+        description = (
+            "Verify an existing grant; explicitly retry authorization_denied only after "
+            "HTTPS binding-token proof. Locally revoked grants stay revoked."
+            if name == "verify"
+            else None
+        )
+        action = actions.add_parser(name, help=description, description=description)
         action.add_argument("--config", default="local/node.toml")
         action.add_argument("--state-dir")
         if name == "add":
