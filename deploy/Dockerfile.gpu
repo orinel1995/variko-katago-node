@@ -12,5 +12,7 @@ WORKDIR /opt/node
 COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
 RUN python -m pip install --no-cache-dir .
+RUN python -m variko_katago_node.runtime_stamp --write /opt/node/runtime-stamp.json
+ENV KATAGO_NODE_BUILD_STAMP=/opt/node/runtime-stamp.json
 WORKDIR /workspace
 ENTRYPOINT ["variko-katago-node"]

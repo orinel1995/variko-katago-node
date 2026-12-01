@@ -29,8 +29,17 @@ class HostTools {
             return 0;
         }
         if (args[0] == "image") {
+            if (Environment.GetEnvironmentVariable("NODE_TEST_IMAGE_EXISTS") == "1") {
+                Console.WriteLine("{\"Id\":\"fixture-existing-image\"}"); return 0;
+            }
             Console.Error.WriteLine("Error response from daemon: No such image: fixture");
             return 1;
+        }
+        if (args[0] == "run" && Array.Exists(args, x => x == "runtime-status")) {
+            var status = Environment.GetEnvironmentVariable("NODE_TEST_RUNTIME_STATUS");
+            if (String.IsNullOrEmpty(status)) status = "match";
+            Console.WriteLine("{\"status\":\"" + status + "\"}");
+            return 0;
         }
         return 0;
     }
@@ -59,6 +68,81 @@ class HostTools {
     for name in ("wsl.exe", "nvidia-smi.exe"):
         shutil.copyfile(directory / "docker.exe", directory / name)
     return directory
+
+
+@pytest.mark.parametrize("rebuild,expected_exit", [(False, 2), (True, 0)])
+def test_existing_image_mismatch_requires_explicit_state_preserving_rebuild(
+    tmp_path, fake_host_tools, rebuild, expected_exit
+):
+    root = tmp_path / "node"
+    scripts = root / "deploy/windows"
+    scripts.mkdir(parents=True)
+    shutil.copyfile("deploy/windows/bootstrap.ps1", scripts / "bootstrap.ps1")
+    local = root / "local"
+    local.mkdir()
+    vault = local / "device.fixture"
+    vault.write_bytes(b"synthetic-private-state-marker")
+    before = vault.read_bytes()
+    log = tmp_path / "docker-calls.txt"
+    env = {
+        **os.environ,
+        "PATH": str(fake_host_tools) + os.pathsep + os.environ["PATH"],
+        "NODE_TEST_DOCKER_LOG": str(log),
+        "NODE_TEST_IMAGE_EXISTS": "1",
+        "NODE_TEST_RUNTIME_STATUS": "mismatch" if not rebuild else "match",
+    }
+    args = [
+        "powershell.exe",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        str(scripts / "bootstrap.ps1"),
+        "-Cpu",
+        "-ConnectionStatus",
+    ]
+    if rebuild:
+        args.append("-Rebuild")
+    result = subprocess.run(args, env=env, capture_output=True, timeout=30)
+    assert result.returncode == expected_exit, result.stderr.decode(errors="replace")
+    calls = log.read_text().splitlines()
+    assert any("runtime-status" in call for call in calls)
+    assert any(call.startswith("build ") for call in calls) == rebuild
+    assert vault.read_bytes() == before
+
+
+def test_missing_image_read_only_connection_status_never_builds_or_creates_vault(
+    tmp_path, fake_host_tools
+):
+    root = tmp_path / "node"
+    scripts = root / "deploy/windows"
+    scripts.mkdir(parents=True)
+    shutil.copyfile("deploy/windows/bootstrap.ps1", scripts / "bootstrap.ps1")
+    log = tmp_path / "docker-calls.txt"
+    env = {
+        **os.environ,
+        "PATH": str(fake_host_tools) + os.pathsep + os.environ["PATH"],
+        "NODE_TEST_DOCKER_LOG": str(log),
+    }
+    result = subprocess.run(
+        [
+            "powershell.exe",
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            str(scripts / "bootstrap.ps1"),
+            "-Cpu",
+            "-ConnectionStatus",
+        ],
+        env=env,
+        capture_output=True,
+        timeout=20,
+    )
+    assert result.returncode == 2
+    assert b"image is missing" in result.stdout
+    assert not any(line.startswith(("build ", "run ")) for line in log.read_text().splitlines())
+    assert not (root / "local").exists()
 
 
 @pytest.mark.parametrize("answer,exit_code", [("no", 2), ("yes", 0)])

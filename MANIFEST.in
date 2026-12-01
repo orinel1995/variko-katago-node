@@ -3,6 +3,7 @@ recursive-include docs *.md
 recursive-include protocol *.json *.md
 recursive-include deploy *.ps1 *.cfg *.toml *.yml Dockerfile Dockerfile.gpu
 recursive-include tests *.py
+recursive-include tests/ssh Dockerfile sshd_config
 recursive-include tests/tls *.crt *.key README.md
 recursive-include tools *.py
 recursive-include .github *.yml

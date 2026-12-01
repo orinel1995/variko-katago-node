@@ -1,3 +1,31 @@
+# Current task: connection diagnostics (2026-12-01)
+
+Base: da5bec6; initial working tree clean. Scope: NODE-CONNECT-01?08 in
+`connection-diagnostics-task.md`, sequential primary agent, no push/deploy/private source.
+Preserve installation/vault/revocation history, per-binding authority and shared resources.
+
+Implementation order (focused RED ? GREEN per owner):
+1. Bounded allowlisted diagnostic projection, persistence/read-only status; Agent/session evidence
+   and supervisor engine/transport/verification separation (01/03/04/07).
+2. SSH stderr classification/continuous draining and existing-key validation without rotation (02/07).
+3. Shared binding lifecycle, CLI list/doctor/run projection and explicit recovery (01/04/05).
+4. Installed artifact stamp, drift detection and explicit state-preserving bootstrap rebuild (06).
+5. Opt-in isolated real OpenSSH + sshd + actual Tunnels/Agent integration and negatives (08).
+6. Full local checks, package/image audit, evidence/runbooks, verified local commits.
+
+Architecture: extend existing owners with one allowlisted projection, separate from credential
+vault and wire protocols. History never overwrites current transport/readiness. Each connection
+attempt has a fresh local ID; session correlation is lowercase SHA256(UTF-8 session). No extra
+compute probe, fallback transport, key rotation or weakened authentication.
+
+Environment: Docker client exists but daemon initially stopped; starting existing Docker Desktop
+for local isolated tests. OpenSSH client and WSL exist. No system software installation. Real
+home device powered off; its acceptance remains pending regardless of local SSH/container proof.
+
+Evidence: pending focused tests/implementation. No runtime or vault changes yet.
+
+---
+
 # Implementation working state
 
 ## Final verification: onboarding + pairing (owner authorized code and final commit)
@@ -121,3 +149,50 @@ Python 3.12 local `.venv`; no KataGo, Docker or GPU claimed available.
   pass. Artifact SHA-256 and exact scope are in acceptance.md and ignored artifacts/local-verification.json.
   Only device/image/release and later NODE-18 gates remain. No commits/push/production/system changes.
   No local implementation or verification step remains outstanding.
+Progress 2026-12-01:
+- Projection RED3/GREEN3, Agent RED6/GREEN13 with existing tests. SSH identity/classifier
+  RED9/GREEN14 incl prior tunnel tests. Service current-vs-history RED2/GREEN2 (test synthetic
+  fixture timing/auth corrected). CLI RED2/GREEN2; stamp collection RED/GREEN2;
+  bootstrap stale-image RED2/GREEN4; additional stopped-run RED/GREEN6 related tests.
+- 29 focused connection tests passed. Opt-in isolated real sshd/OpenSSH1 pass, including
+  actual host pin, current key, /agent/v1 hello/welcome, completed fake-engine result,
+  forbidden forward, dropped transport and refcount cleanup. Container offline CPU image1 pass:
+  installed wheel+compute/pairing contract digests match checkout; altered checkout mismatch;
+  synthetic vault/config bytes unchanged. Linux wheels prepared under ignored artifacts.
+- Docker default CDN could not fetch wheels inside build; named offline wheelhouse target used
+  for local CPU image and sshd test image. Home GPU image not run.
+- Found Windows Git ssh incompatible with -F NUL; Tunnels now prefers native Windows OpenSSH,
+  retaining strict host key and loopback. Existing private/public keys validated, no rotation.
+- One local projection for list/doctor/run/connection-status; persisted ring capped64 events,
+  emitted <=64/min, heartbeat-free, redacted; stale run loses current transport ready but retains
+  last confirmed history. Runtime stamp digests installed package and packaged contract roots.
+- CLI/host: ./setup.sh -ConnectionStatus read-only; ./setup.sh -Rebuild -ConnectionStatus
+  explicit image replacement preserving local bind mount. Missing image requires explicit rebuild.
+- Full default pytest currently running session79816 (started before latest stale-run test);
+  final source rerun required. Acceptance matrix updated all8 with local vs home boundary.
+- Remaining: ensure full suite on final source; static generators/lint/build/package audit;
+  source/privacy review, actual local commit SHA, no push. Home acceptance pending.
+
+Final source refinement: direct coordinator mode now has a standalone transport projection
+without inventing a binding; engine loss/restart and terminal stop are reported. Runtime status
+compares the active supervisor's package digest to the installed image, exposing an old running
+container after a rebuild. Untrusted non-string diagnostic codes are reduced to a fixed unknown
+code. Each refinement had a focused failing then passing regression. The final default suite
+is running after source freeze; opt-in real isolated SSH and actual offline CPU image both passed
+again on the final source. Target home GPU/production acceptance remains pending.
+
+Final verification on completed runtime source: default pytest **296 passed, 2 skipped in
+892.68s**. Opt-in isolated OpenSSH/sshd and actual offline CPU distribution image each passed
+separately. Two additional fixed-code SSH stderr cases were added after default collection and
+passed in a focused 12-case run; no runtime source changed after collection. Ruff, both protocol
+drift checks, synthetic smoke, public-boundary scan and Markdown links/fences passed. Final
+source/wheel build/audit and isolated wheel smoke precede the authorized local commit. The live
+development node and its actual vault/configuration were not changed. Home GPU/SSH/production
+acceptance remains pending.
+
+Release handoff evidence: final source/wheel build, four-artifact audit, isolated installed-wheel
+diagnostic smoke and source archive SSH fixture check passed. Seven changed Markdown files had
+balanced fences and 61 valid local links/anchors. Public additions were scanned for known
+personal/production identifiers, operator absolute paths and private-key blocks; none found.
+The home device was off throughout this task; no real target-GPU, production-site or remote
+operator result is claimed. Final local commit follows this evidence without push/deploy.

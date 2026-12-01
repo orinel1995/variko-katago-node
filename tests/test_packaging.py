@@ -45,3 +45,8 @@ def test_pairing_public_package_pins_and_fixtures_match():
             ).hexdigest()
             == digest
         )
+
+
+def test_isolated_ssh_fixture_is_part_of_source_distribution_manifest():
+    manifest = Path("MANIFEST.in").read_text(encoding="utf-8")
+    assert "recursive-include tests/ssh Dockerfile sshd_config" in manifest

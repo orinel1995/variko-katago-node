@@ -4,6 +4,9 @@
 !LICENSE
 !src
 !src/**
+!tests
+!tests/ssh
+!tests/ssh/**
 **/__pycache__
 **/*.pyc
 **/*.egg-info

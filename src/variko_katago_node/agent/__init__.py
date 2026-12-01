@@ -1,6 +1,8 @@
 """Outbound sessions, fenced attempts and a monotonic execution watchdog."""
 
 import asyncio
+import socket as network_socket
+import ssl
 import time
 import uuid
 from dataclasses import dataclass
@@ -55,6 +57,7 @@ class Session:
         self.heartbeat = 10
         self.max_lease = 30
         self.last_rx = self.last_tx = owner.clock()
+        self.created = owner.clock()
         self.send_lock = asyncio.Lock()
 
     @property
@@ -63,14 +66,28 @@ class Session:
 
     async def send(self, kind, **data):
         if not self.current:
-            return
+            return False
         try:
             raw = encode(envelope(kind, self.id, **data))
             async with self.send_lock:
                 if self.current:
                     await asyncio.wait_for(self.transport.send(raw), self.owner.send_timeout)
+                    phase = {
+                        "hello": "hello_sent",
+                        "reconcile": "reconciliation_sent",
+                        "availability": "availability_reported",
+                    }.get(kind)
+                    if phase:
+                        self.owner.report(
+                            phase,
+                            "observed",
+                            session=self.id,
+                            **({"ready": data["ready"]} if kind == "availability" else {}),
+                        )
+                    return True
         except (ConnectionClosed, OSError, TimeoutError, ProtocolError):
             await self.lost()
+        return False
 
     async def emit(self, attempt, kind, **data):
         if self.current:
@@ -106,6 +123,7 @@ class Session:
             if self.negotiated:
                 raise ProtocolError("repeated_welcome")
             self.negotiated = True
+            self.owner.report("welcome_received", "observed", session=self.id)
             self.heartbeat = message["heartbeat_seconds"]
             self.max_lease = message["lease_seconds"]
             await self.send("reconcile", active=[])
@@ -233,6 +251,7 @@ class Session:
         self.live = False  # Fence before awaits or old reader callbacks.
         if self.owner.current is self:
             self.owner.current = None
+        self.owner.report("session_lost", "stopped", session=self.id)
         for attempt in list(self.attempts.values()):
             attempt.authoritative = False
             attempt.reason = attempt.reason or "connection_lost"
@@ -252,6 +271,9 @@ class Agent:
         manage_engine=True,
         ssl_context=None,
         event_observer=None,
+        diagnostics=None,
+        binding_number=1,
+        negotiation_timeout=3,
     ):
         self.engine, self.resources = engine, resources
         self.node_id, self.clock, self.send_timeout = node_id, clock, send_timeout
@@ -265,6 +287,16 @@ class Agent:
             event_observer,
         )
         self.admission_guard = None
+        self.diagnostics, self.binding_number = diagnostics, binding_number
+        self.negotiation_timeout = negotiation_timeout
+
+    def report(self, phase, state, **fields):
+        if self.diagnostics:
+            self.diagnostics.record("transport", phase, state, number=self.binding_number, **fields)
+
+    def failure(self, code, **fields):
+        self.last_error = code
+        self.report("connection_failed", "failed", code=code, **fields)
 
     async def attach(self, transport):
         old = self.current
@@ -288,6 +320,10 @@ class Agent:
             await session.lost()
             return
         now = self.clock()
+        if not session.negotiated and now - session.created >= self.negotiation_timeout:
+            self.failure("negotiation_timeout")
+            await session.lost()
+            return
         for attempt in list(session.attempts.values()):
             if now >= attempt.expires and attempt.authoritative:
                 attempt.authoritative = False
@@ -329,7 +365,25 @@ class Agent:
                                 startup_timeout=previous.startup_timeout,
                                 stop_timeout=previous.stop_timeout,
                             )
-                        await self.engine.start()
+                        if self.diagnostics:
+                            self.diagnostics.record("engine", "engine_starting", "started")
+                        try:
+                            await self.engine.start()
+                        except EngineError:
+                            if self.diagnostics:
+                                self.diagnostics.record(
+                                    "engine",
+                                    "engine_failed",
+                                    "failed",
+                                    code="engine_startup_failed",
+                                )
+                            raise
+                        if self.diagnostics:
+                            self.diagnostics.record("engine", "engine_ready", "observed")
+                    self.last_error = None
+                    if self.diagnostics:
+                        self.diagnostics.begin_attempt(self.binding_number)
+                    self.report("websocket_handshake", "started")
                     async with connect(
                         url,
                         additional_headers={"Authorization": "Bearer " + token},
@@ -345,6 +399,7 @@ class Agent:
                             else {}
                         ),
                     ) as socket:
+                        self.report("websocket_upgraded", "observed")
                         session = await self.attach(socket)
                         try:
                             async for raw in socket:
@@ -354,19 +409,35 @@ class Agent:
                         finally:
                             await session.lost()
                 except InvalidStatus as exc:
-                    if exc.response.status_code in (401, 403):
-                        self.last_error = "authentication_failed"
+                    status = exc.response.status_code
+                    self.failure(
+                        "authentication_failed" if status == 401 else "handshake_rejected",
+                        http_status=status,
+                    )
+                    if status == 401:
                         raise AuthenticationError(self.last_error) from None
-                    self.last_error = "connection_failed"
+                except ConnectionClosed as exc:
+                    if self.last_error != "negotiation_timeout":
+                        self.failure(
+                            "protocol_closed", close_code=exc.rcvd.code if exc.rcvd else 1006
+                        )
+                except ProtocolError:
+                    self.failure("invalid_frame" if session.negotiated else "invalid_welcome")
+                except ssl.SSLCertVerificationError:
+                    self.failure("tls_identity_failed")
+                except network_socket.gaierror:
+                    self.failure("resolution_failed")
+                except ConnectionRefusedError:
+                    self.failure("connection_refused")
+                except TimeoutError:
+                    self.failure("handshake_timeout")
+                except EngineError:
+                    self.last_error = "engine_startup_failed"
                 except (
                     OSError,
-                    ConnectionClosed,
                     InvalidHandshake,
-                    EngineError,
-                    ProtocolError,
-                    TimeoutError,
                 ):
-                    self.last_error = "connection_or_engine_lost"
+                    self.failure("connection_lost")
                 if not stop.is_set():
                     try:
                         await asyncio.wait_for(stop.wait(), retry.next())
@@ -376,6 +447,7 @@ class Agent:
             watcher.cancel()
             await asyncio.gather(watcher, return_exceptions=True)
             await self.close()
+            self.report("terminal_cleanup", "stopped")
 
     async def close(self):
         if self.current:

@@ -76,7 +76,13 @@ async def test_tunnel_endpoint_negotiates_agent_path_with_real_websocket(tmp_pat
 
         key = tmp_path / "identity"
         key.write_text("synthetic-placeholder-only")
-        pool = Tunnels(tmp_path, key_path=key, spawn=spawn, readiness=lambda _p: True)
+        pool = Tunnels(
+            tmp_path,
+            key_path=key,
+            spawn=spawn,
+            readiness=lambda _p: True,
+            identity_check=lambda _path: None,
+        )
         endpoint = await pool.acquire("two", {**TRANSPORT, "remote_port": peer.port})
         engine = Engine(fake_command)
         await engine.start()
@@ -146,7 +152,13 @@ async def test_shared_owned_tunnel_refs_preserve_second_binding(tmp_path, fake_c
 
     key = tmp_path / "identity"
     key.write_text("synthetic-placeholder-only")
-    pool = Tunnels(tmp_path, key_path=key, spawn=spawn, readiness=lambda _p: True)
+    pool = Tunnels(
+        tmp_path,
+        key_path=key,
+        spawn=spawn,
+        readiness=lambda _p: True,
+        identity_check=lambda _path: None,
+    )
     one = await pool.acquire("one", TRANSPORT)
     two = await pool.acquire("two", TRANSPORT)
     assert one == two and len(children) == 1
@@ -172,7 +184,13 @@ async def test_dead_shared_tunnel_is_replaced_once(tmp_path, fake_command):
 
     key = tmp_path / "identity"
     key.write_text("synthetic")
-    pool = Tunnels(tmp_path, key_path=key, spawn=spawn, readiness=lambda _p: True)
+    pool = Tunnels(
+        tmp_path,
+        key_path=key,
+        spawn=spawn,
+        readiness=lambda _p: True,
+        identity_check=lambda _path: None,
+    )
     await pool.acquire("one", TRANSPORT)
     await pool.acquire("two", TRANSPORT)
     children[0].kill()
@@ -198,11 +216,16 @@ async def test_unreachable_new_tunnel_cleans_only_its_child(tmp_path, fake_comma
     key = tmp_path / "identity"
     key.write_text("synthetic")
     pool = Tunnels(
-        tmp_path, key_path=key, spawn=spawn, readiness=lambda _p: True, connect_timeout=0.05
+        tmp_path,
+        key_path=key,
+        spawn=spawn,
+        readiness=lambda _p: True,
+        connect_timeout=0.05,
+        identity_check=lambda _path: None,
     )
     await pool.acquire("healthy", TRANSPORT)
     pool.readiness = lambda _p: False
-    with pytest.raises(PairingError, match="ssh_connection_failed"):
+    with pytest.raises(PairingError, match="ssh_connection_unknown"):
         await pool.acquire("unreachable", {**TRANSPORT, "remote_port": 8766})
     assert children[0].returncode is None
     assert children[1].returncode is not None

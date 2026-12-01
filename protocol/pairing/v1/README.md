@@ -97,6 +97,11 @@ grants cannot be restored; unavailable or denied proof leaves local denial intac
 supervision does not automatically retry permanently denied authority. These are local recovery
 rules using the existing 1.0.0 messages and endpoints.
 
+The node's [connection diagnostics](../../../docs/connection-diagnostics.md) are a local,
+read-only projection of installed runtime, SSH/WebSocket phases and the site's verification
+outcome. The local attempt ID and SHA256 session fingerprint are never pairing message fields;
+this adds no endpoint or wire-version change.
+
 After connection the coordinator sends a short **synthetic position** through the existing compute
 protocol. The node uses its actual selected engine/model and local caps. The site must receive a
 valid result and completed terminal before returning `verification.state: verified`, with session,

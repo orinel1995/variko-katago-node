@@ -3,6 +3,8 @@ param(
     [switch]$Json,
     [switch]$Cpu,
     [switch]$Run,
+    [switch]$Rebuild,
+    [switch]$ConnectionStatus,
     [switch]$Reconfigure,
     [switch]$Calibrate,
     [switch]$Apply,
@@ -208,11 +210,35 @@ try {
     # A missing image is expected on first run. Capture native stderr outside the
     # PowerShell error stream so ErrorActionPreference=Stop cannot skip the prompt.
     $imageInfo = Invoke-ReadProbe 'docker' "image inspect $image"
-    if (-not $imageInfo) {
-        $answer = Read-Host 'Build the local Python runtime image (downloads base image/dependencies)? yes/no [no]'
-        if ($answer -ne 'yes') { exit 2 }
+    if ($ConnectionStatus -and -not $imageInfo -and -not $Rebuild) {
+        Write-Host 'Node image is missing. Build it explicitly, then rerun the read-only status check.'
+        Write-Host 'Git Bash: ./setup.sh -Rebuild -ConnectionStatus'
+        exit 2
+    }
+    if ($Rebuild -or -not $imageInfo) {
+        if (-not $Rebuild) {
+            $answer = Read-Host 'Build the local Python runtime image (downloads base image/dependencies)? yes/no [no]'
+            if ($answer -ne 'yes') { exit 2 }
+        }
         & docker build -f $dockerfile -t $image .
         if ($LASTEXITCODE -ne 0) { exit 2 }
+    }
+    $runtimeProbe = @('run','--rm','--mount',"type=bind,source=$RepoRoot,target=/workspace",'-w','/workspace',$image,'runtime-status')
+    $runtimeJson = $null
+    try { $runtimeJson = & docker @runtimeProbe 2>$null } catch { $runtimeJson = $null }
+    if ($LASTEXITCODE -ne 0 -or -not $runtimeJson) {
+        Write-Host 'Installed runtime check failed. Rebuild with ./setup.sh -Rebuild -ConnectionStatus.'
+        exit 2
+    }
+    try { $runtimeReport = $runtimeJson | ConvertFrom-Json } catch { $runtimeReport = $null }
+    if (-not $runtimeReport -or $runtimeReport.status -ne 'match') {
+        Write-Host 'Installed image differs from this checkout. Rebuild with ./setup.sh -Rebuild -ConnectionStatus.'
+        exit 2
+    }
+    if ($ConnectionStatus) {
+        $statusArgs = @('run','--rm','--mount',"type=bind,source=$RepoRoot,target=/workspace",'-w','/workspace',$image,'connection-status','--state-dir','/workspace/local/pairing','--config','/workspace/local/node.toml')
+        & docker @statusArgs
+        exit $LASTEXITCODE
     }
     $localDir = Join-Path $RepoRoot 'local'
     $null = New-Item -ItemType Directory -Force -Path $localDir

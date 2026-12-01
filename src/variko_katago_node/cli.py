@@ -42,14 +42,33 @@ async def run_agent(config, control=None):
         raise ConfigError("local_mode_use_check_or_configure_coordinator")
     token = credential(config)
     owner = Resources(config.policy)
-    agent = Agent(Engine(config.engine.command()), owner, node_id=config.node_id)
     stop = asyncio.Event()
     stop_signals(stop)
+    from variko_katago_node.diagnostics import Diagnostics
     from variko_katago_node.pairing.commands import state_directory
     from variko_katago_node.pairing.ownership import ExecutionLease
 
-    lease = ExecutionLease(state_directory(control or "local/node.toml"))
+    directory = state_directory(control or "local/node.toml")
+    diagnostics = Diagnostics(
+        directory,
+        emit=lambda event: print(
+            json.dumps({"connection_event": event}, sort_keys=True), flush=True
+        ),
+    )
+    agent = Agent(
+        Engine(config.engine.command()),
+        owner,
+        node_id=config.node_id,
+        diagnostics=diagnostics,
+        binding_number=None,
+    )
+    lease = ExecutionLease(directory)
     lease.__enter__()
+    try:
+        diagnostics.start("coordinator")
+    except BaseException:
+        lease.__exit__()
+        raise
     watcher = asyncio.create_task(watch_control(control, agent, stop)) if control else None
     try:
         await agent.run(config.connection["endpoint"], token, stop)
@@ -57,7 +76,10 @@ async def run_agent(config, control=None):
         if watcher:
             watcher.cancel()
             await asyncio.gather(watcher, return_exceptions=True)
-        lease.__exit__()
+        try:
+            diagnostics.close()
+        finally:
+            lease.__exit__()
     return {"status": "stopped"}
 
 
@@ -114,6 +136,12 @@ def parser():
     diag = sub.add_parser("doctor")
     diag.add_argument("--config", default="local/node.toml")
     diag.add_argument("--json", action="store_true")
+    connection = sub.add_parser(
+        "connection-status", help="Read-only installed runtime and connection phases"
+    )
+    connection.add_argument("--state-dir")
+    connection.add_argument("--config", default="local/node.toml")
+    sub.add_parser("runtime-status", help="Read-only installed package/checkout contract match")
     diag.add_argument("--host-report")
     diag.add_argument("--state-dir")
     bindings = sub.add_parser(
@@ -224,6 +252,27 @@ def main(argv=None):
                 result["bindings"] = store.list_bindings()
             if not args.json:
                 print("Read-only doctor. No engine/benchmark or connection was started.")
+            from variko_katago_node.diagnostics import connection_status
+
+            result["connection_diagnostics"] = connection_status(directory, config_path=args.config)
+        elif args.command == "connection-status":
+            from variko_katago_node.diagnostics import connection_status
+            from variko_katago_node.pairing.commands import state_directory
+
+            result = connection_status(
+                args.state_dir or state_directory(args.config), config_path=args.config
+            )
+        elif args.command == "runtime-status":
+            import os
+            from pathlib import Path
+
+            from variko_katago_node.runtime_stamp import inspect_runtime
+
+            checkout = Path("/workspace/src/variko_katago_node")
+            result = inspect_runtime(
+                checkout=checkout if checkout.is_dir() else None,
+                stamp=os.environ.get("KATAGO_NODE_BUILD_STAMP"),
+            )
         elif args.command == "setup":
             if args.dev_local and (args.manual or args.from_config):
                 raise ConfigError("dev_local_requires_quick_setup")
@@ -322,7 +371,21 @@ def main(argv=None):
                     )
                 )
             elif args.binding_action == "list":
-                result = {"bindings": Store(directory).list_bindings()}
+                from pathlib import Path
+
+                from variko_katago_node.diagnostics import connection_status
+
+                path = Path(directory) / "device.json"
+                if path.exists():
+                    store = object.__new__(Store)
+                    store.directory, store.path = Path(directory), path
+                    listed = store.list_bindings()
+                else:
+                    listed = []
+                result = {
+                    "bindings": listed,
+                    "connection": connection_status(directory, config_path=args.config),
+                }
             elif args.binding_action == "revoke":
                 result = asyncio.run(
                     revoke_binding(
@@ -346,6 +409,8 @@ def main(argv=None):
         if isinstance(result, dict) and result.get("status") == "needs_action":
             return 2
         if isinstance(result, dict) and result.get("status") == "site_setup_pending":
+            return 3
+        if args.command == "runtime-status" and result.get("status") == "mismatch":
             return 3
         if (
             args.command == "bindings"

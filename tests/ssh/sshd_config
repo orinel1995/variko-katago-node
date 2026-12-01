@@ -1,0 +1,16 @@
+Port 2222
+ListenAddress 0.0.0.0
+HostKey /etc/ssh/ssh_host_ed25519_key
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no
+AllowUsers node
+AuthorizedKeysFile /workspace/authorized_keys
+# Test-only Windows bind mount cannot preserve POSIX ownership; password login stays disabled.
+StrictModes no
+AllowTcpForwarding local
+PermitOpen 127.0.0.1:8765
+GatewayPorts no
+LogLevel ERROR
+PidFile /run/sshd.pid

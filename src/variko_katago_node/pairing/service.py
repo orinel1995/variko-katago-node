@@ -12,10 +12,25 @@ from variko_katago_node.pairing.runtime import DeviceRuntime
 
 
 class BindingService:
-    def __init__(self, store, engine, resources, *, client=None, ssl_context=None, tunnels=None):
+    def __init__(
+        self,
+        store,
+        engine,
+        resources,
+        *,
+        client=None,
+        ssl_context=None,
+        tunnels=None,
+        diagnostics=None,
+    ):
         self.store, self.client = store, client or PairingClient(store)
+        self.diagnostics = diagnostics
         self.runtime = DeviceRuntime(
-            engine, resources, ssl_context=ssl_context, node_id=store.read()["device_id"]
+            engine,
+            resources,
+            ssl_context=ssl_context,
+            node_id=store.read()["device_id"],
+            diagnostics=diagnostics,
         )
         self.tunnels = tunnels
         self.stop = asyncio.Event()
@@ -31,26 +46,62 @@ class BindingService:
 
     async def __aenter__(self):
         self.lease.__enter__()
+        started = False
+        runtime_started = False
         try:
+            if self.diagnostics:
+                self.diagnostics.start("bindings")
+                started = True
+                self.diagnostics.record("engine", "engine_starting", "started")
             await self.runtime.__aenter__()
+            runtime_started = True
+            if self.diagnostics:
+                self.diagnostics.record("engine", "engine_ready", "observed")
+            self.task = asyncio.create_task(self._sync())
+            return self
         except BaseException:
-            self.lease.__exit__()
+            try:
+                if runtime_started:
+                    await self.runtime.__aexit__(None, None, None)
+                if self.diagnostics and started:
+                    self.diagnostics.record(
+                        "engine", "engine_failed", "failed", code="engine_startup_failed"
+                    )
+                    self.diagnostics.close()
+            finally:
+                self.lease.__exit__()
             raise
-        self.task = asyncio.create_task(self._sync())
-        return self
 
     async def __aexit__(self, *exc):
-        self.stop.set()
-        if self.task:
-            self.task.cancel()
-            await asyncio.gather(self.task, return_exceptions=True)
-        for task in self.pollers.values():
-            task.cancel()
-        await asyncio.gather(*self.pollers.values(), return_exceptions=True)
-        await self.runtime.__aexit__(*exc)
-        if self.tunnels:
-            await self.tunnels.close()
-        self.lease.__exit__()
+        runtime_closed = False
+        try:
+            self.stop.set()
+            if self.task:
+                self.task.cancel()
+                await asyncio.gather(self.task, return_exceptions=True)
+            for task in self.pollers.values():
+                task.cancel()
+            await asyncio.gather(*self.pollers.values(), return_exceptions=True)
+        finally:
+            try:
+                await self.runtime.__aexit__(*exc)
+                runtime_closed = True
+            finally:
+                try:
+                    if self.tunnels:
+                        await self.tunnels.close()
+                finally:
+                    try:
+                        if self.diagnostics:
+                            self.diagnostics.record(
+                                "engine",
+                                "engine_stopped" if runtime_closed else "engine_failed",
+                                "stopped" if runtime_closed else "failed",
+                                **({} if runtime_closed else {"code": "engine_lost"}),
+                            )
+                            self.diagnostics.close()
+                    finally:
+                        self.lease.__exit__()
 
     def observer(self, local_id):
         def observe(session, attempt, kind, data):
@@ -69,6 +120,8 @@ class BindingService:
         while not self.stop.is_set():
             bindings = self.store.bindings()
             for local_id, binding in bindings.items():
+                if self.diagnostics:
+                    self.diagnostics.select(binding["number"], binding["status"])
                 if local_id in self.denying:
                     continue
                 if binding["status"] in {"revoked", "authorization_denied"}:
@@ -115,6 +168,16 @@ class BindingService:
                             self.stages[local_id] = (
                                 exc.code if isinstance(exc, PairingError) else "ssh_runtime_pending"
                             )
+                            if self.diagnostics:
+                                self.diagnostics.record(
+                                    "ssh",
+                                    "ssh_connection_failed",
+                                    "failed",
+                                    number=binding["number"],
+                                    code=exc.code
+                                    if isinstance(exc, PairingError)
+                                    else "ssh_connection_unknown",
+                                )
                             delay = min(10, self.retry_delay.get(local_id, 0.25) * 2)
                             self.retry_delay[local_id] = delay
                             self.retry_after[local_id] = time.monotonic() + delay
@@ -130,6 +193,7 @@ class BindingService:
                         endpoint,
                         binding["compute_token"],
                         observer=self.observer(local_id),
+                        number=binding["number"],
                         guard=lambda identity=local_id: (
                             self.store.bindings()[identity]["status"]
                             not in {"revoked", "authorization_denied"}
@@ -138,6 +202,8 @@ class BindingService:
                     await asyncio.to_thread(self.store.set_status, local_id, "connecting")
                     self.stages[local_id] = "coordinator_connecting"
                     self.pollers[local_id] = asyncio.create_task(self._poll(local_id))
+            if self.diagnostics:
+                self.diagnostics.heartbeat()
             await asyncio.sleep(0.05)
 
     async def _deny(self, local_id):
@@ -174,6 +240,10 @@ class BindingService:
                 proof = response["verification"]
                 if proof["state"] == "failed":
                     self.stages[local_id] = "verification_failed"
+                    if self.diagnostics:
+                        self.diagnostics.record(
+                            "verification", "site_failed", "observed", number=row["number"]
+                        )
                     await asyncio.to_thread(self.store.set_status, local_id, "verification_failed")
                     # Failure is a check outcome, not revoked authority. A later
                     # site-issued attempt can supply a fresh current-session receipt.
@@ -196,8 +266,16 @@ class BindingService:
                 ):
                     await asyncio.to_thread(self.store.set_status, local_id, "verified")
                     self.stages[local_id] = "verified"
+                    if self.diagnostics:
+                        self.diagnostics.record(
+                            "verification", "site_verified", "observed", number=row["number"]
+                        )
                 else:
                     self.stages[local_id] = "verification_pending"
+                    if self.diagnostics:
+                        self.diagnostics.record(
+                            "verification", "site_pending", "pending", number=row["number"]
+                        )
                     await asyncio.to_thread(
                         self.store.set_status,
                         local_id,
@@ -213,6 +291,16 @@ class BindingService:
                     if exc.code == "api_not_available"
                     else "site_temporarily_unavailable"
                 )
+                if self.diagnostics:
+                    self.diagnostics.record(
+                        "verification",
+                        "verification_api_unavailable",
+                        "failed",
+                        number=row["number"],
+                        code=exc.code
+                        if exc.code in {"api_not_available"}
+                        else "site_temporarily_unavailable",
+                    )
                 delay = min(30, delay * 2)
             await asyncio.sleep(delay)
 

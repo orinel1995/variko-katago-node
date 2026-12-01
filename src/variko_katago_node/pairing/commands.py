@@ -1,6 +1,7 @@
 """Console composition; no site login/session data is ever requested."""
 
 import asyncio
+import json
 import shutil
 import sys
 import time
@@ -8,6 +9,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from variko_katago_node.config import ConfigError, load_config, verify_engine_files
+from variko_katago_node.diagnostics import Diagnostics
 from variko_katago_node.engine import Engine
 from variko_katago_node.onboarding.storage import save_config
 from variko_katago_node.pairing.client import PairingClient
@@ -67,11 +69,17 @@ async def add_binding(
             "binding_number": store.bindings()[local_id]["number"],
         }
     try:
+        diagnostics = Diagnostics(directory)
         async with BindingService(
             store,
             Engine(config.engine.command()),
             Resources(config.policy),
-            tunnels=Tunnels(Path(directory) / "ssh"),
+            tunnels=Tunnels(
+                Path(directory) / "ssh",
+                diagnostics=diagnostics,
+                number_of=lambda identity: store.bindings()[identity]["number"],
+            ),
+            diagnostics=diagnostics,
         ) as service:
             verified = await service.verify(local_id, seconds=verify_seconds)
     except Exception as exc:
@@ -113,11 +121,17 @@ async def verify_binding(config_path, directory, number):
         authorization = {"authorization": "rechecked_active"}
     await asyncio.to_thread(verify_engine_files, config)
     try:
+        diagnostics = Diagnostics(directory)
         async with BindingService(
             store,
             Engine(config.engine.command()),
             Resources(config.policy),
-            tunnels=Tunnels(Path(directory) / "ssh"),
+            tunnels=Tunnels(
+                Path(directory) / "ssh",
+                diagnostics=diagnostics,
+                number_of=lambda identity: store.bindings()[identity]["number"],
+            ),
+            diagnostics=diagnostics,
         ) as service:
             return {**await service.verify(local_id), **authorization}
     except PairingError as exc:
@@ -148,11 +162,23 @@ async def run_bindings(config, config_path, stop):
     store = Store(directory, dev_local=config.connection.get("dev_local", False))
     from variko_katago_node.control import watch_control
 
+    diagnostics = Diagnostics(
+        directory,
+        emit=lambda event: print(
+            json.dumps({"connection_event": event}, sort_keys=True), flush=True
+        ),
+    )
+
     async with BindingService(
         store,
         Engine(config.engine.command()),
         Resources(config.policy),
-        tunnels=Tunnels(directory / "ssh"),
+        tunnels=Tunnels(
+            directory / "ssh",
+            diagnostics=diagnostics,
+            number_of=lambda identity: store.bindings()[identity]["number"],
+        ),
+        diagnostics=diagnostics,
     ) as service:
         # Existing local pause/resume/stop policy stays device-wide.
         control = asyncio.create_task(watch_control(config_path, service.runtime, stop))

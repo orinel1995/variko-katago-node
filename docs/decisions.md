@@ -211,3 +211,15 @@ added to this register.
   The runtime removes a denied connection before publishing its durable denied state, so an
   explicit retry cannot inherit the old failed connection task. Site probe scheduling stays
   coordinator-owned; a previous failed receipt cannot establish new successful execution.
+
+- Connection diagnostics (2026-12-01): a bounded, allowlisted local projection belongs to the
+  existing engine, SSH tunnel, Agent and binding supervisor owners. It records current transport,
+  admission and historical site verification independently. The operator reads it through list,
+  doctor or `connection-status`; stopped runs keep the last confirmed phase only as history.
+  OpenSSH stderr is continuously parsed for fixed technical phrases without storing raw text.
+  Existing SSH identities are checked for permissions, usability and public/private match; there
+  is no automatic rotation. Windows uses the native OpenSSH client when available because Git
+  Bash OpenSSH rejects its `-F NUL` invocation. A stamped installed package digest and packaged
+  compute/pairing contract digests are compared with the mounted checkout before bootstrap runs.
+  The local correlation ID is per attempt, and session fingerprint is SHA256 of its full UTF-8
+  string. Public wire contracts and versions remain unchanged.

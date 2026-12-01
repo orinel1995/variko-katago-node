@@ -176,6 +176,14 @@ availability. Keep existing engine/model settings, calibration and bindings.
 
 ## Retry an existing grant after a transport fix
 
+The compact read-only status command is `./setup.sh -ConnectionStatus` in Git Bash or
+`.\setup.cmd -ConnectionStatus` in PowerShell. It checks the installed image package against
+the mounted checkout and reports the current connection phase separately from the last site
+verification outcome. See [connection diagnostics](connection-diagnostics.md) for safe codes,
+example phase events and opt-in SSH/container checks. After a Git update, use
+`./setup.sh -Rebuild -ConnectionStatus` to replace the existing image explicitly; `local/` is
+bind-mounted and kept. A plain `-ConnectionStatus` never builds an image.
+
 Stop the old runtime, fast-forward the repository and rebuild the selected container image.
 Keep `local/`, its vault, SSH keys, calibration and installation ID. For the GPU image:
 

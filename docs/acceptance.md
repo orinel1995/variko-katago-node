@@ -694,3 +694,55 @@ and offline isolated wheel smoke/retry checks passed. Pairing/compute schemas an
 **1.0.0**. Changed Markdown fences and 62 local links/anchors passed validation. Actual local
 configuration/vault/runtime were not changed; real SSH/container/GPU and production reconnect
 plus fresh site-probe acceptance remain pending.
+
+### NODE-CONNECT diagnostics and recovery (2026-12-01)
+
+The acceptance IDs below belong to [the connection diagnostics handoff](connection-diagnostics-task.md).
+They describe local evidence; the target home machine is powered off and its real acceptance
+remains **pending**. A local isolated sshd is a real SSH transport check, not a production-site or
+target-GPU check.
+
+| ID | Local evidence | Status |
+| --- | --- | --- |
+| NODE-CONNECT-01 | Supervisor/Agent events prove engine ready, loss/restart, WebSocket upgrade, hello, welcome, reconciliation and availability; startup failure and stopped/direct-coordinator mode are explicit; bounded output and retries exercised | local pass |
+| NODE-CONNECT-02 | Streaming OpenSSH stderr classifier and existing-key validation tests cover client/identity/host pin/auth/connect/forward/remote failures; unknown cause remains bounded | local pass |
+| NODE-CONNECT-03 | Real loopback WebSocket tests distinguish 403, close 4403, negotiation timeout, invalid welcome and reconnect; existing explicit HTTPS retry and revoke fences remain covered | local pass |
+| NODE-CONNECT-04 | Historical site failure and stopped-run tests keep verification separate from current transport and admission; no historical receipt fabricates readiness | local pass |
+| NODE-CONNECT-05 | Existing multi-binding runtime regressions plus real isolated SSH shared references show one engine/resource owner and independent binding teardown; slot release remains covered | local pass |
+| NODE-CONNECT-06 | Bootstrap fixture rejects stale image and preserves sentinel vault; real offline CPU deployment image checks installed package/contract digests against checkout and detects drift with sentinel vault/config unchanged; active old runtime is identified separately from a rebuilt image | local pass; home GPU build pending |
+| NODE-CONNECT-07 | Projection whitelist, bounded event ring/output, arbitrary stderr/frame/body redaction and lowercase SHA256 UTF-8 session fingerprint tests; attempt ID resets on reconnect | local pass |
+| NODE-CONNECT-08 | Opt-in isolated sshd plus actual Windows OpenSSH client, node `Tunnels`/`Agent`, `/agent/v1`, hello/welcome, completed fake-engine query, wrong host pin, forbidden forward, dropped transport, refcount cleanup and unusable-key negative | local isolated pass; home SSH/GPU pending |
+
+Focused RED/GREEN records: projection **3 failed → 3 passed**; Agent boundaries **6 failed →
+13 passed** with the existing Agent tests; SSH classifier/identity **9 failed → 14 passed**
+including earlier tunnel tests; supervisor separation **2 failed → 2 passed** after correcting
+synthetic fixture timing/authorization; CLI read-only view **2 failed → 2 passed**; installed
+runtime stamp **collection error → 2 passed**; bootstrap image mismatch **2 failed → 4 passed**.
+An additional stopped-run regression failed until stale transport was projected as historical.
+Focused connection set passed after the later direct-mode, engine-restart and active-old-image
+regressions; isolated real SSH: **1 passed**; actual offline CPU image:
+**1 passed**. The first isolated Docker build failed because this environment could not fetch
+Python wheels from its default CDN. The opt-in checks then used a separately prepared Linux
+wheelhouse under ignored `artifacts/`; the default tests still perform no network downloads.
+
+The SSH test image uses only generated local test identities and a synthetic loopback coordinator.
+Actual host-pin verification, OpenSSH client/sshd authorization, the strict `/agent/v1` route,
+hello/welcome, availability and a completed synthetic result were observed. A mismatched host
+pin, forbidden remote forward and dropped container transport were also exercised. The CPU
+deployment image was built from its offline target; the installed package and both packaged
+contract roots matched the mounted checkout. An altered checkout returned mismatch while
+synthetic vault/configuration bytes were unchanged. The GPU deployment image and home device
+were not run, and no production connection or SSH key was used. Pairing and compute schemas,
+pins and wire versions remain **1.0.0**.
+
+Final default suite on the completed runtime source: **296 passed, 2 skipped in 892.68s**.
+The two skipped tests are the explicit opt-in isolated SSH and CPU container scenarios; each was
+run separately with its opt-in flag and passed (**1 passed** each). Two additional SSH classifier
+cases for keepalive loss and otherwise unknown process exit were added after the full suite had
+collected tests; their focused run passed **12 tests in 12.59s** without another runtime-source
+change. Ruff lint/format (110 files), both protocol generator drift checks and synthetic smoke
+passed. The final source/wheel build and four-artifact public-boundary audit passed; an isolated
+wheel installation imported the installed diagnostic/runtime modules and verified packaged
+contracts plus sanitized read-only status. The source archive includes the SSH fixture and
+runbook. Seven changed Markdown files had balanced fences and 61 valid local links/anchors.
+No actual local vault or development-node configuration was changed.
