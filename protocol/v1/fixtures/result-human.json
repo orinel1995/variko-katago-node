@@ -182,6 +182,11 @@
     ],
     "rootInfo": {
       "currentPlayer": "B",
+      "humanScoreMean": 1.5,
+      "humanScoreStdev": 4.0,
+      "humanStScoreError": 0.5,
+      "humanStWrError": 0.03,
+      "humanWinrate": 0.55,
       "visits": 1,
       "winrate": 0.6
     },

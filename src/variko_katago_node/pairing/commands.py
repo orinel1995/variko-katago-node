@@ -72,7 +72,7 @@ async def add_binding(
         diagnostics = Diagnostics(directory)
         async with BindingService(
             store,
-            Engine(config.engine.command()),
+            Engine(config.engine.command(), configuration=config),
             Resources(config.policy),
             tunnels=Tunnels(
                 Path(directory) / "ssh",
@@ -124,7 +124,7 @@ async def verify_binding(config_path, directory, number):
         diagnostics = Diagnostics(directory)
         async with BindingService(
             store,
-            Engine(config.engine.command()),
+            Engine(config.engine.command(), configuration=config),
             Resources(config.policy),
             tunnels=Tunnels(
                 Path(directory) / "ssh",
@@ -171,7 +171,7 @@ async def run_bindings(config, config_path, stop):
 
     async with BindingService(
         store,
-        Engine(config.engine.command()),
+        Engine(config.engine.command(), configuration=config),
         Resources(config.policy),
         tunnels=Tunnels(
             directory / "ssh",

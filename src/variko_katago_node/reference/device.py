@@ -17,11 +17,11 @@ async def idle(resources):
             await asyncio.sleep(0.01)
 
 
-async def exercise_device(command, policy, *, synthetic=False):
+async def exercise_device(command, policy, *, synthetic=False, configuration=None):
     if policy.max_concurrent < 2:
         raise ConfigError("device_scenario_requires_two_slots")
     async with Coordinator(heartbeat=0.1) as coordinator:
-        agent = Agent(Engine(command), Resources(policy))
+        agent = Agent(Engine(command, configuration=configuration), Resources(policy))
         stop = asyncio.Event()
         run = asyncio.create_task(
             agent.run(coordinator.url, coordinator.token, stop, backoff=Backoff(0.02, 0.1))

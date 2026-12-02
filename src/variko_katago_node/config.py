@@ -133,6 +133,8 @@ def from_dict(data):
                 raise ConfigError("model_digest_required")
         except TypeError:
             raise ConfigError("invalid_engine_configuration") from None
+    if policy.human_model and (engine is None or not engine.human_model):
+        raise ConfigError("human_model_not_configured")
     _keys(data.get("connection", {}), ["mode", "endpoint", "token_file", "dev_local"])
     connection = {"mode": "local", **data.get("connection", {})}
     if "dev_local" in connection and type(connection["dev_local"]) is not bool:

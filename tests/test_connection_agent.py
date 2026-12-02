@@ -159,6 +159,9 @@ async def test_direct_coordinator_mode_reports_standalone_run_and_stopped_engine
             engine=SimpleNamespace(command=lambda: fake_command),
         )
         monkeypatch.setattr(cli, "verify_engine_files", lambda _config: None)
+        # This test owns transport diagnostics; configured bundle qualification has
+        # real artifact fixtures in test_model_bundle and must not consume this stub.
+        monkeypatch.setattr(cli, "Engine", lambda command, **_kwargs: Engine(command))
         monkeypatch.setattr(cli, "credential", lambda _config: peer.token)
         monkeypatch.setattr(cli, "stop_signals", lambda _event: None)
         stop_requested = asyncio.Event()

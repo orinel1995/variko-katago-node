@@ -2,6 +2,31 @@
   "$id": "urn:variko-katago-node:bundle-manifest:1",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
+  "allOf": [
+    {
+      "else": {
+        "properties": {
+          "human_profiles": {
+            "minItems": 1
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "models": {
+            "maxItems": 1
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "human_profiles": {
+            "maxItems": 0
+          }
+        }
+      }
+    }
+  ],
   "properties": {
     "bundle_id": {
       "pattern": "^[0-9a-f]{64}$",
@@ -79,6 +104,80 @@
       },
       "maxItems": 2,
       "minItems": 1,
+      "prefixItems": [
+        {
+          "allOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "internal_name": {
+                  "pattern": "^[A-Za-z0-9_.-]{1,128}$",
+                  "type": "string"
+                },
+                "role": {
+                  "enum": [
+                    "rl",
+                    "human"
+                  ]
+                },
+                "sha256": {
+                  "pattern": "^[0-9a-f]{64}$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "role",
+                "sha256",
+                "internal_name"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "role": {
+                  "const": "rl"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "internal_name": {
+                  "pattern": "^[A-Za-z0-9_.-]{1,128}$",
+                  "type": "string"
+                },
+                "role": {
+                  "enum": [
+                    "rl",
+                    "human"
+                  ]
+                },
+                "sha256": {
+                  "pattern": "^[0-9a-f]{64}$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "role",
+                "sha256",
+                "internal_name"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "role": {
+                  "const": "human"
+                }
+              }
+            }
+          ]
+        }
+      ],
       "type": "array"
     }
   },

@@ -27,6 +27,13 @@ def doctor(path, *, probe=discover, host_report=None):
             "dev_local": config.connection.get("dev_local", False),
             "backend": config.engine.backend if config.engine else None,
         }
+        report["human_model"] = {
+            "configured": bool(config.engine and config.engine.human_model),
+            "permitted": config.policy.human_model,
+            "status": "unverified",
+            "remedy": "Use human-model fetch, then human-model enable for explicit optional setup. "
+            "Run check --real-engine --scenario bundle to verify the loaded pair; doctor never starts it.",
+        }
         if config.connection["mode"] == "coordinator":
             try:
                 credential(config)
@@ -52,7 +59,13 @@ def doctor(path, *, probe=discover, host_report=None):
             # Read-only metadata check only. Hash verification and engine launch are explicit checks.
             present = all(
                 Path(p).is_file()
-                for p in [config.engine.executable, config.engine.config, config.engine.model]
+                for p in [
+                    config.engine.executable,
+                    config.engine.config,
+                    config.engine.model,
+                    config.engine.human_model,
+                ]
+                if p
             )
             report["checks"].append(
                 {

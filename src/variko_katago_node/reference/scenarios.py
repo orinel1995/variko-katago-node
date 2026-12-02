@@ -14,9 +14,9 @@ from variko_katago_node.reference.coordinator import Coordinator
 from variko_katago_node.resources import Policy, Resources
 
 
-async def exercise(command, policy, *, synthetic):
+async def exercise(command, policy, *, synthetic, configuration=None):
     async with Coordinator() as coordinator:
-        agent = Agent(Engine(command), Resources(policy))
+        agent = Agent(Engine(command, configuration=configuration), Resources(policy))
         stop = asyncio.Event()
         run = asyncio.create_task(
             agent.run(coordinator.url, coordinator.token, stop, backoff=Backoff(0.02, 0.1))
@@ -93,7 +93,11 @@ async def smoke():
 
 async def real_check(config, *, scenario="basic"):
     verify_engine_files(config)
-    if scenario == "pairing":
+    if scenario == "bundle":
+        from variko_katago_node.reference.bundle import exercise_bundle
+
+        result = await exercise_bundle(config)
+    elif scenario == "pairing":
         from variko_katago_node.reference.local import exercise_pairing
 
         if not config.connection.get("dev_local", False):
@@ -102,13 +106,18 @@ async def real_check(config, *, scenario="basic"):
             config.engine.command(),
             config.policy,
             state_parent=Path(config.engine.config).parent,
+            configuration=config,
         )
     elif scenario == "device":
         from variko_katago_node.reference.device import exercise_device
 
-        result = await exercise_device(config.engine.command(), config.policy, synthetic=False)
+        result = await exercise_device(
+            config.engine.command(), config.policy, synthetic=False, configuration=config
+        )
     else:
-        result = await exercise(config.engine.command(), config.policy, synthetic=False)
+        result = await exercise(
+            config.engine.command(), config.policy, synthetic=False, configuration=config
+        )
     result["model_sha256"] = config.engine.model_sha256
     result["backend_configured"] = config.engine.backend
     # Backend label is operator configuration; GPU/driver/container evidence is separate.

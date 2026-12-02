@@ -223,3 +223,31 @@ added to this register.
   compute/pairing contract digests are compared with the mounted checkout before bootstrap runs.
   The local correlation ID is per attempt, and session fingerprint is SHA256 of its full UTF-8
   string. Public wire contracts and versions remain unchanged.
+
+
+## HumanSL bundle follow-up (2026-12-02)
+
+- BM-D01: keep compute/pairing wire 1.0.0. Existing HumanSL fields and additive hello metadata
+  need no new operation. ConservativePass is an optional strict boolean: older validators must
+  refresh their generated corpus before sending it; capability negotiation remains mandatory.
+- BM-D02: `model` is still the primary RL slot. `bundle_id` hashes sorted compact UTF-8 role-to-
+  artifact-SHA JSON. A fresh process always requires a fresh session even for the same bundle.
+  A changed HumanSL artifact with unchanged RL cannot inherit old session assignments. An exact
+  per-request bundle selector is NOT provided by 1.0.0; consumers needing it require migration.
+- BM-D03: only the pinned b18c384nbt-humanv0 artifact receives rank_20k..rank_9d support. Header,
+  role and path correspondence in query_models plus verified hash and bounded output probe are
+  necessary. A manual policy bool or usesHumanSLProfile flag cannot qualify another artifact.
+- BM-D04: startup reserves the same resource owner's slot; no second scheduler or per-rank
+  process. Operator human permission and override permission intersect actual qualification.
+  Enabled-but-broken HumanSL fails closed; explicit local disable checks RL-only before save.
+- BM-D05: final output validation belongs in the shared engine owner, so reference probes and
+  remote assignments enforce the same humanPolicy numeric/shape/illegal/pass rules. No output
+  masking, probability renormalization or game-level decisions. Existing warning handling remains
+  fail-closed. Known nested outputs and explicit blending overrides retain their semantics.
+- BM-D06: source/wheel/image never bundle weights. HumanSL pin is the actual upstream HTTPS
+  asset SHA-256; old release API has no independent digest. Upstream project MIT and asset source
+  were inspected, but no separate weight-specific redistribution grant is asserted. Redistribution
+  review is a future release gate, not evidence supplied by a successful local download.
+- BM-D07: actual conservativePass verification must retain history in the probe query; default
+  ignorePreRootHistory can remove the preceding pass and hide its effect. Both options remain
+  operator-permitted request fields and do not alter global ordinary analysis defaults.

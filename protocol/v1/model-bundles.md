@@ -28,6 +28,10 @@ that stronger guarantee requires a separately versioned protocol and migration b
 
 ## Identity and effective permission
 
+For legacy display consumers `engine.models` retains `name`, `internalName` and allowlisted
+technical fields. `name` is now the validated internal name, not the raw local filename. Use
+artifact digests from `bundle` for identity; no consumer should treat a display label as a path.
+
 Manifest models are ordered `rl`, then optional `human`. Digests are lowercase SHA-256 of exact
 on-disk artifact bytes verified locally. Internal names come from verified model headers and
 matching engine introspection; they are safe identifiers, never filesystem paths. Engine version,

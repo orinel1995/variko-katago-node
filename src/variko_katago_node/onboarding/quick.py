@@ -15,8 +15,8 @@ from variko_katago_node.resources import Resources
 
 async def quick_check(config):
     await asyncio.to_thread(verify_engine_files, config)
-    async with Engine(config.engine.command()) as engine:
-        resources = Resources(config.policy)
+    resources = Resources(config.policy)
+    async with Engine(config.engine.command(), configuration=config, resources=resources) as engine:
         q = {"moves": [], "rules": "chinese", "komi": 7.5, "boardXSize": 9, "boardYSize": 9}
         visits = 1 if config.engine.backend == "cpu" else 30
         handle = await resources.execute(
@@ -91,7 +91,11 @@ class QuickSetup:
             from dataclasses import asdict
 
             if engine:
+                previous_engine = candidate.get("engine", {})
                 candidate["engine"] = asdict(engine)
+                for key in ["human_model", "human_model_sha256"]:
+                    if previous_engine.get(key):
+                        candidate["engine"][key] = previous_engine[key]
                 candidate["resources"]["model"] = engine.model_sha256
             candidate = from_dict(candidate)
             from dataclasses import replace

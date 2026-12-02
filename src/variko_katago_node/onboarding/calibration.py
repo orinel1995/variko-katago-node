@@ -59,10 +59,10 @@ async def measure_workload(engine, owner, budget):
 
 async def measure_candidate(config):
     await asyncio.to_thread(verify_engine_files, config)
-    async with Engine(config.engine.command()) as engine:
+    owner = Resources(config.policy)
+    async with Engine(config.engine.command(), configuration=config, resources=owner) as engine:
         if engine.identity.get("git_hash") == "synthetic":
             raise PairingError("synthetic_engine_in_real_mode")
-        owner = Resources(config.policy)
         budget = {
             "maxVisits": min(50, config.policy.max_visits),
             "maxTime": min(3, config.policy.max_time),

@@ -24,6 +24,8 @@ class ArtifactError(ValueError):
 
     @property
     def remedy(self):
+        if str(self) == "artifact_destination_conflict":
+            return "Choose an empty destination or locate the pinned HumanSL file; keep the configured RL artifact."
         reason = self.details.get("reason")
         if reason == "http_error":
             return (

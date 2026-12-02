@@ -4,10 +4,14 @@ import asyncio
 import copy
 import json
 import os
+import re
 import subprocess
 import uuid
 from dataclasses import dataclass, field
 
+from variko_katago_node.bundle import BundleError
+from variko_katago_node.config import ConfigError
+from variko_katago_node.engine.outputs import result_error
 from variko_katago_node.engine.process import ProcessTree, kill_tree
 from variko_katago_node.protocol import MAX_MESSAGE_BYTES, validate_query
 
@@ -48,6 +52,8 @@ class Query:
     turns: set
     budget: dict
     done: asyncio.Future
+    input_query: dict = field(default_factory=dict)
+    required_outputs: tuple = ()
     events: asyncio.Queue = field(default_factory=lambda: asyncio.Queue(maxsize=128))
     positions: dict = field(default_factory=dict)
     reason: str | None = None
@@ -76,7 +82,9 @@ class Query:
 
 
 class Engine:
-    def __init__(self, command, *, startup_timeout=10, stop_timeout=2):
+    def __init__(
+        self, command, *, startup_timeout=10, stop_timeout=2, configuration=None, resources=None
+    ):
         self.command = list(command)
         self.startup_timeout = startup_timeout
         self.stop_timeout = stop_timeout
@@ -85,7 +93,9 @@ class Engine:
         self.tasks = []
         self.active = {}
         self.actions = {}
-        self.identity = {}
+        self._identity = {}
+        self.bundle = None
+        self.configuration, self.resources = configuration, resources
         self.ready = False
         self.closing = False
         self._write_lock = asyncio.Lock()
@@ -94,6 +104,22 @@ class Engine:
         self._startup_action = "spawn"
         self._startup_hint = None
         self._startup_tail = b""
+
+    @property
+    def identity(self):
+        return {
+            **copy.deepcopy(self._identity),
+            **({"bundle": self.bundle.manifest()} if self.bundle and self.ready else {}),
+        }
+
+    def replacement(self):
+        return Engine(
+            self.command,
+            startup_timeout=self.startup_timeout,
+            stop_timeout=self.stop_timeout,
+            configuration=self.configuration,
+            resources=self.resources,
+        )
 
     @property
     def pid(self):
@@ -116,6 +142,11 @@ class Engine:
             else {"start_new_session": True}
         )
         try:
+            if self.configuration:
+                self._startup_action = "bundle_identity"
+                from variko_katago_node.config import verify_engine_files
+
+                await asyncio.to_thread(verify_engine_files, self.configuration)
             self.process = await asyncio.create_subprocess_exec(
                 *self.command,
                 stdin=asyncio.subprocess.PIPE,
@@ -134,22 +165,66 @@ class Engine:
             version = await self._action("query_version")
             self._startup_action = "query_models"
             models = await self._action("query_models")
-            if version.get("version", "").lstrip("v") != "1.16.5" or not models.get("models"):
+            if (
+                not isinstance(version.get("version"), str)
+                or version["version"].lstrip("v") != "1.16.5"
+                or not isinstance(models.get("models"), list)
+                or not models["models"]
+            ):
                 raise EngineError("unsupported_engine_or_missing_model")
-            self.identity = {
+            from variko_katago_node.bundle import inspect_bundle, safe_models
+
+            self._identity = {
                 "version": version["version"],
-                "git_hash": version.get("git_hash"),
-                "models": models["models"],
+                "git_hash": version.get("git_hash")
+                if isinstance(version.get("git_hash"), str)
+                and re.fullmatch(r"(?:[0-9a-f]{40}|synthetic)", version["git_hash"])
+                else None,
+                "models": safe_models(models["models"]),
             }
+            if self.configuration:
+                self._startup_action = "bundle_identity"
+                candidate = await asyncio.to_thread(
+                    inspect_bundle, self.configuration, models["models"]
+                )
+                if self.resources is None:
+                    raise EngineError("resource_owner_required")
+                if candidate.profiles:
+                    self._startup_action = "human_model_probe"
+                    query = {
+                        "moves": [],
+                        "rules": "chinese",
+                        "komi": 7.5,
+                        "boardXSize": 9,
+                        "boardYSize": 9,
+                        "includePolicy": True,
+                        "overrideSettings": {"humanSLProfile": "rank_5k"},
+                    }
+                    permit = self.resources.reserve_startup(
+                        query,
+                        {"maxVisits": 1, "maxTime": 5},
+                        required_outputs=("humanPolicy", "rootInfo", "moveInfos"),
+                    )
+                    handle = await self.resources.execute(self, permit)
+                    outcome = await handle.wait()
+                    await asyncio.sleep(0)  # Terminal callbacks release the reserved physical slot.
+                    if outcome.reason != "completed" or not outcome.positions:
+                        raise EngineError("human_probe_failed")
+                    policy = outcome.positions[0]["humanPolicy"]
+                    if abs(sum(x for x in policy if x >= 0) - 1) > 0.02:
+                        raise EngineError("human_probe_distribution_invalid")
+                await asyncio.to_thread(verify_engine_files, self.configuration)
+                self.bundle = candidate
+                self.resources.bind_engine(self)
             self.ready = True
-        except (OSError, EngineError, TimeoutError, asyncio.CancelledError) as exc:
+        except (OSError, ValueError, EngineError, TimeoutError, asyncio.CancelledError) as exc:
             await self.close()
             reason = "engine_startup_failed"
             if isinstance(exc, TimeoutError):
                 reason = "startup_timeout"
             elif isinstance(exc, OSError):
                 reason = "engine_spawn_failed"
-            elif isinstance(exc, EngineError):
+            elif isinstance(exc, (EngineError, BundleError, ConfigError)):
                 reason = str(exc)
             details = {
                 "reason": self._startup_hint or reason,
@@ -183,9 +258,9 @@ class Engine:
         finally:
             self.actions.pop(identity, None)
 
-    async def submit(self, query, budget):
+    async def submit(self, query, budget, *, required_outputs=(), startup=False):
         validate_query(query)
-        if not self.ready or self.closing:
+        if (not self.ready and not (startup and self._starting)) or self.closing:
             raise EngineError("engine_not_ready")
         identity = uuid.uuid4().hex
         handle = Query(
@@ -194,6 +269,8 @@ class Engine:
             set(query.get("analyzeTurns", [len(query["moves"])])),
             copy.deepcopy(budget),
             asyncio.get_running_loop().create_future(),
+            input_query=copy.deepcopy(query),
+            required_outputs=tuple(required_outputs),
         )
         self.active[identity] = handle
         data = copy.deepcopy(query)
@@ -273,6 +350,12 @@ class Engine:
                             raise ValueError("invalid_engine_result")
                     if turn in handle.positions:
                         continue
+                    failure = result_error(data, handle.input_query, handle.required_outputs)
+                    if failure and handle.reason is None:
+                        if data.get("isDuringSearch") is False:
+                            handle.reason = failure
+                        else:
+                            await handle.cancel(failure)
                     if data.get("isDuringSearch") is True:
                         if handle.reason is None:
                             handle.emit("progress", data)

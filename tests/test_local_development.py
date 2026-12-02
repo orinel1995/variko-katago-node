@@ -75,7 +75,7 @@ async def test_quick_cpu_probe_fits_slow_engine_without_increasing_local_limits(
 
     monkeypatch.setattr(Resources, "admit", slow_cpu_admit)
     monkeypatch.setattr(quick, "verify_engine_files", lambda _c: None)
-    monkeypatch.setattr(quick, "Engine", lambda _command: Engine(fake_command))
+    monkeypatch.setattr(quick, "Engine", lambda _command, **_kwargs: Engine(fake_command))
     config = replace(
         from_dict({}), engine=EngineConfig("synthetic", "synthetic", "synthetic", "a" * 64)
     )

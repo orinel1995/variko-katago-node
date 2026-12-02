@@ -58,7 +58,7 @@ async def analysis(node, name, query, *, visits, synthetic):
     return summary
 
 
-async def exercise_pairing(command, policy, *, state_parent, synthetic=False):
+async def exercise_pairing(command, policy, *, state_parent, synthetic=False, configuration=None):
     if policy.max_concurrent < 2:
         raise ConfigError("pairing_check_requires_two_slots")
     # The CLI holds the normal installation's ExecutionLease around the whole check.
@@ -66,7 +66,7 @@ async def exercise_pairing(command, policy, *, state_parent, synthetic=False):
     with TemporaryDirectory(dir=state_parent, prefix="pairing-check-") as directory:
         async with PairingReference(None, dev_local=True) as site:
             store = Store(directory, dev_local=True)
-            engine, resources = Engine(command), Resources(policy)
+            engine, resources = Engine(command, configuration=configuration), Resources(policy)
             async with BindingService(store, engine, resources) as service:
                 if not synthetic and engine.identity.get("git_hash") == "synthetic":
                     raise ConfigError("synthetic_engine_in_real_mode")

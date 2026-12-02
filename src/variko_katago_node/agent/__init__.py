@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from websockets.asyncio.client import connect
 from websockets.exceptions import ConnectionClosed, InvalidHandshake, InvalidStatus
 
-from variko_katago_node.engine import Engine, EngineError
+from variko_katago_node.engine import EngineError
 from variko_katago_node.protocol import MAX_MESSAGE_BYTES, ProtocolError, decode, encode, envelope
 from variko_katago_node.resources import AdmissionError
 
@@ -48,6 +48,7 @@ class Attempt:
 class Session:
     def __init__(self, owner, transport):
         self.owner = owner
+        self.engine = owner.engine
         self.transport = transport
         self.id = uuid.uuid4().hex
         self.live = True
@@ -62,7 +63,7 @@ class Session:
 
     @property
     def current(self):
-        return self.live and self.owner.current is self
+        return self.live and self.owner.current is self and self.owner.engine is self.engine
 
     async def send(self, kind, **data):
         if not self.current:
@@ -276,6 +277,7 @@ class Agent:
         negotiation_timeout=3,
     ):
         self.engine, self.resources = engine, resources
+        engine.resources = resources
         self.node_id, self.clock, self.send_timeout = node_id, clock, send_timeout
         self.current = None
         self.owned_tasks = set()
@@ -299,6 +301,8 @@ class Agent:
         self.report("connection_failed", "failed", code=code, **fields)
 
     async def attach(self, transport):
+        if self.engine.configuration:
+            self.resources.bind_engine(self.engine)
         old = self.current
         session = self.current = Session(self, transport)
         if old:
@@ -315,6 +319,9 @@ class Agent:
     async def tick(self):
         session = self.current
         if session is None:
+            return
+        if session.engine is not self.engine:
+            await session.lost()
             return
         if self.admission_guard and not self.admission_guard():
             await session.lost()
@@ -360,11 +367,9 @@ class Agent:
                         previous = self.engine
                         if previous.process:
                             await previous.close()
-                            self.engine = Engine(
-                                previous.command,
-                                startup_timeout=previous.startup_timeout,
-                                stop_timeout=previous.stop_timeout,
-                            )
+                            if self.current:
+                                await self.current.lost()
+                            self.engine = previous.replacement()
                         if self.diagnostics:
                             self.diagnostics.record("engine", "engine_starting", "started")
                         try:

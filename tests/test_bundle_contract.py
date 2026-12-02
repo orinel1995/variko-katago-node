@@ -22,6 +22,7 @@ def test_generated_bundle_corpus_and_legacy_consumer():
     assert hello["capabilities"]["model"] == hello["engine"]["bundle"]["models"][0]["sha256"]
     assert len(hello["capabilities"]["human_profiles"]) == 29
     assert "preaz_5k" not in hello["capabilities"]["human_profiles"]
+    assert [row["name"] for row in hello["engine"]["models"]] == ["SYNTHETIC-rl", "SYNTHETIC-human"]
     roles = {m["role"]: m["sha256"] for m in hello["engine"]["bundle"]["models"]}
     assert (
         hello["engine"]["bundle"]["bundle_id"]
@@ -50,3 +51,23 @@ def test_conservative_pass_is_boolean_opt_in_semantic_override(value):
         query["overrideSettings"]["conservativePass"] = invalid
         with pytest.raises(ProtocolError):
             validate_query(query)
+
+
+def test_manifest_roles_and_capabilities_cannot_contradict_themselves():
+    import copy
+
+    hello = json.loads(Path("protocol/v1/fixtures/hello-human.json").read_text())
+    schema = Draft202012Validator(
+        json.loads(Path("protocol/v1/bundle-manifest.schema.json").read_text())
+    )
+    bad = copy.deepcopy(hello["engine"]["bundle"])
+    bad["models"].reverse()
+    assert not schema.is_valid(bad)
+    bad = copy.deepcopy(hello["engine"]["bundle"])
+    bad["models"].pop()
+    assert not schema.is_valid(bad)
+    caps = Draft202012Validator(
+        json.loads(Path("protocol/v1/capabilities.schema.json").read_text())
+    )
+    bad = {**hello["capabilities"], "human_model": False}
+    assert not caps.is_valid(bad)

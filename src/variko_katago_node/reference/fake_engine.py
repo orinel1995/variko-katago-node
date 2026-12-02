@@ -16,6 +16,8 @@ async def main():
     parser.add_argument("--delay", type=float, default=0.06)
     parser.add_argument("--cancel-delay", type=float, default=0.02)
     parser.add_argument("--spawn-child-exit")
+    parser.add_argument("--models-json")
+    parser.add_argument("--missing-human-turn", type=int)
     for flag in [
         "duplicate",
         "error",
@@ -29,6 +31,9 @@ async def main():
         "close-stdout",
         "startup-fail",
         "hang",
+        "human-output",
+        "missing-human",
+        "bad-human",
     ]:
         parser.add_argument("--" + flag, action="store_true")
     args = parser.parse_args()
@@ -114,6 +119,15 @@ async def main():
                     moveInfos=[{"move": "D4", "pv": ["D4"], "pvEdgeVisits": [1]}],
                 )
                 size = q["boardXSize"] * q["boardYSize"]
+                if (
+                    args.human_output
+                    and q.get("overrideSettings", {}).get("humanSLProfile")
+                    and not args.missing_human
+                    and turn != args.missing_human_turn
+                ):
+                    out["humanPolicy"] = [1 / (size + 1)] * (size + 1)
+                    if args.bad_human:
+                        out["humanPolicy"][0] = True
                 for flag, field in [
                     ("includePolicy", "policy"),
                     ("includeOwnership", "ownership"),
@@ -138,7 +152,9 @@ async def main():
             emit(
                 {
                     **q,
-                    "models": [
+                    "models": json.loads(__import__("pathlib").Path(args.models_json).read_text())
+                    if args.models_json
+                    else [
                         {
                             "name": "SYNTHETIC",
                             "internalName": "synthetic",

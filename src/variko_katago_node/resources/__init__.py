@@ -47,6 +47,9 @@ class Permit:
     cost: int
     released: bool = False
     bound: bool = False
+    required_outputs: tuple = ()
+    engine: object = None
+    startup: bool = False
 
     def release(self):
         if not self.released:
@@ -60,6 +63,27 @@ class Resources:
         self.used = 0
         self.paused = False
         self.handles = {}
+        self.engine = None
+
+    def bind_engine(self, engine):
+        self.engine = engine
+
+    @property
+    def bundle(self):
+        return self.engine.bundle if self.engine and self.engine.ready else None
+
+    @property
+    def human_profiles(self):
+        return (
+            self.bundle.profiles
+            if (
+                self.bundle
+                and self.policy.human_model
+                and "humanSLProfile" in self.policy.overrides
+                and "overrideSettings" not in self.policy.disabled_fields
+            )
+            else ()
+        )
 
     @property
     def available(self):
@@ -75,8 +99,14 @@ class Resources:
                 - {"id", "maxVisits"}
                 - set(self.policy.disabled_fields)
             ),
-            "overrides": list(self.policy.overrides),
-            "human_model": self.policy.human_model,
+            "overrides": [
+                key
+                for key in self.policy.overrides
+                if self.human_profiles or not key.startswith("human")
+            ],
+            "human_model": bool(self.human_profiles),
+            "human_profiles": list(self.human_profiles),
+            **({"bundle_id": self.bundle.id} if self.bundle else {}),
             "model": self.policy.model,
             "max_turns": self.policy.max_concurrent,
         }
@@ -95,12 +125,20 @@ class Resources:
         overrides = query.get("overrideSettings", {})
         if set(overrides) - set(self.policy.overrides):
             raise AdmissionError("unsupported_override")
-        if "humanSLProfile" in overrides and not self.policy.human_model:
+        if any(key.startswith("human") for key in overrides) and not self.human_profiles:
             raise AdmissionError("human_model_unavailable")
+        needs_human = any(key.startswith("human") for key in overrides) or any(
+            key.startswith("human") for key in required_outputs
+        )
+        if self.human_profiles and needs_human:
+            if not overrides.get("humanSLProfile"):
+                raise AdmissionError("human_profile_required")
+            if overrides["humanSLProfile"] not in self.human_profiles:
+                raise AdmissionError("unsupported_human_profile")
         supported = set(
             CATALOGUE["response_fields"] + CATALOGUE["move_fields"] + CATALOGUE["root_fields"]
         )
-        if not self.policy.human_model:
+        if not self.human_profiles:
             supported = {field for field in supported if not field.startswith("human")}
         if set(required_outputs) - supported:
             raise AdmissionError("unsupported_output")
@@ -136,6 +174,25 @@ class Resources:
                 "maxTime": min(budget["maxTime"], self.policy.max_time),
             },
             cost,
+            required_outputs=tuple(required_outputs),
+            engine=self.engine,
+        )
+
+    def reserve_startup(self, query, budget, *, required_outputs):
+        if self.used:
+            raise AdmissionError("startup_requires_idle_resources")
+        self.used += 1
+        return Permit(
+            self,
+            copy.deepcopy(query),
+            copy.deepcopy(budget),
+            {
+                "maxVisits": min(budget["maxVisits"], self.policy.max_visits),
+                "maxTime": min(budget["maxTime"], self.policy.max_time),
+            },
+            1,
+            required_outputs=tuple(required_outputs),
+            startup=True,
         )
 
     async def execute(self, engine, permit):
@@ -143,7 +200,14 @@ class Resources:
             raise AdmissionError("invalid_permit")
         permit.bound = True
         try:
-            handle = await engine.submit(permit.query, permit.accepted)
+            if permit.engine is not None and permit.engine is not engine and not permit.startup:
+                raise AdmissionError("engine_generation_mismatch")
+            handle = await engine.submit(
+                permit.query,
+                permit.accepted,
+                required_outputs=permit.required_outputs,
+                startup=permit.startup,
+            )
             self.handles[handle.id] = handle
 
             def release(_future):

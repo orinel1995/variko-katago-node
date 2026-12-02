@@ -56,7 +56,7 @@ async def run_agent(config, control=None):
         ),
     )
     agent = Agent(
-        Engine(config.engine.command()),
+        Engine(config.engine.command(), configuration=config),
         owner,
         node_id=config.node_id,
         diagnostics=diagnostics,
@@ -105,9 +105,10 @@ def parser():
     check.add_argument("--config", default="local/node.toml")
     check.add_argument(
         "--scenario",
-        choices=["basic", "device", "pairing"],
+        choices=["basic", "device", "pairing", "bundle"],
         default="basic",
-        help="pairing: temporary local site, simulated approval and real analysis; requires setup --dev-local",
+        help="bundle: loaded RL/HumanSL, profiles, cancellation/restart and optional pass probe; "
+        "pairing: temporary local site, simulated approval and real analysis; requires setup --dev-local",
     )
     run = sub.add_parser("run")
     run.add_argument("--config", default="local/node.toml")
@@ -172,6 +173,15 @@ def parser():
     calibrate.add_argument("--apply", action="store_true")
     manage = sub.add_parser("manage", help="Console device management")
     manage.add_argument("--config", default="local/node.toml")
+    human = sub.add_parser(
+        "human-model",
+        help="Optional pinned HumanSL: fetch separately, then checked enable/disable while stopped",
+    )
+    human.add_argument("action", choices=["fetch", "enable", "disable", "status"])
+    human.add_argument("--config", default="local/node.toml")
+    human.add_argument(
+        "--model", help="Local path for the pinned HumanSL file; never replaces main RL"
+    )
     control = sub.add_parser("control")
     control.add_argument("action", choices=["pause", "resume", "stop"])
     control.add_argument("--config", default="local/node.toml")
@@ -192,10 +202,13 @@ def management_menu(config_path):
         "3": ["calibrate"],
         "4": ["doctor"],
         "5": ["bindings", "revoke"],
+        "6": ["human-model", "fetch"],
+        "7": ["human-model", "enable"],
+        "8": ["human-model", "disable"],
     }
     while True:
         print(
-            "1 Connect site / add account binding\n2 List bindings\n3 Full performance tuning\n4 Doctor\n5 Revoke binding\n0 Exit"
+            "1 Connect site / add account binding\n2 List bindings\n3 Full performance tuning\n4 Doctor\n5 Revoke binding\n6 Download optional HumanSL\n7 Check and enable HumanSL\n8 Check and disable HumanSL\n0 Exit"
         )
         try:
             action = input("Choose: ").strip()
@@ -347,6 +360,17 @@ def main(argv=None):
                     confirm_recommendation if sys.stdin.isatty() and sys.stdout.isatty() else None
                 )
                 result = asyncio.run(calibrate(args.config, apply=args.apply, confirm=confirm))
+        elif args.command == "human-model":
+            from variko_katago_node.onboarding import human
+
+            if args.action == "fetch":
+                result = human.fetch(args.model or human.destination(args.config))
+            elif args.action == "status":
+                result = human.status(args.config)
+            else:
+                result = asyncio.run(
+                    human.activate(args.config, model=args.model, disable=args.action == "disable")
+                )
         elif args.command == "manage":
             result = management_menu(args.config)
         elif args.command == "bindings":

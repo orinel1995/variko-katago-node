@@ -13,7 +13,8 @@ The initial implementation uses the JSON Analysis Engine. The conformance baseli
 [KataGo v1.16.5](https://github.com/lightvector/KataGo/blob/v1.16.5/docs/Analysis_Engine.md).
 Protocol versions and engine versions are separate. Changes in upstream capabilities require an
 explicit catalogue update; support for arbitrary future commands is not implied.
-Future bot play may use another adapter; GTP and game sessions are outside this delivery.
+Optional HumanSL uses this same Analysis Engine with an additional model; GTP and game sessions
+remain outside this delivery. See [the qualified bundle contract](../protocol/v1/model-bundles.md).
 
 ## Components and boundaries
 
@@ -29,6 +30,11 @@ Future bot play may use another adapter; GTP and game sessions are outside this 
 Initially one configured engine and model set serve a node. A human model may be part of that
 set. Concurrent requests share the engine instead of starting a model process for each user.
 Any future additional engines must remain subject to the same machine-level resource controller.
+The loaded bundle is qualified from verified artifact hashes, matching roles/headers/introspection
+and a bounded HumanSL startup probe on a reserved shared permit. Effective HumanSL capabilities
+intersect qualification with operator permission; rank is a request parameter. Replacing the
+engine invalidates every bound session before requalification and new admission, even when the
+main RL artifact is unchanged. The manifest contains no raw model paths.
 
 ## Public protocol
 

@@ -2,6 +2,34 @@
   "$id": "urn:variko-katago-node:capabilities:1",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": true,
+  "allOf": [
+    {
+      "else": {
+        "properties": {
+          "human_profiles": {
+            "maxItems": 0
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "human_model": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "human_profiles": {
+            "minItems": 1
+          }
+        },
+        "required": [
+          "bundle_id"
+        ]
+      }
+    }
+  ],
   "properties": {
     "baseline": {
       "const": "1.16.5"

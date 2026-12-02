@@ -287,6 +287,23 @@ def build():
         "required": ["operation", "model", "human_model", "human_profiles"],
         "additionalProperties": True,
     }
+    manifest["properties"]["models"]["prefixItems"] = [
+        {"allOf": [model, {"properties": {"role": {"const": role}}}]} for role in ["rl", "human"]
+    ]
+    manifest["allOf"] = [
+        {
+            "if": {"properties": {"models": {"maxItems": 1}}},
+            "then": {"properties": {"human_profiles": {"maxItems": 0}}},
+            "else": {"properties": {"human_profiles": {"minItems": 1}}},
+        }
+    ]
+    capabilities["allOf"] = [
+        {
+            "if": {"properties": {"human_model": {"const": True}}},
+            "then": {"required": ["bundle_id"], "properties": {"human_profiles": {"minItems": 1}}},
+            "else": {"properties": {"human_profiles": {"maxItems": 0}}},
+        }
+    ]
     catalogue["human_profiles"] = HUMAN_PROFILES
     catalogue["bundle_contract"] = {
         "manifest_version": 1,
@@ -406,7 +423,18 @@ def main():
     }
     samples["hello-human"] = {
         "node_id": "synthetic-node",
-        "engine": {"version": "1.16.5", "bundle": manifest},
+        "engine": {
+            "version": "1.16.5",
+            "bundle": manifest,
+            "models": [
+                {
+                    "name": f"SYNTHETIC-{role}",
+                    "internalName": f"SYNTHETIC-{role}",
+                    "usesHumanSLProfile": role == "human",
+                }
+                for role in ["rl", "human"]
+            ],
+        },
         "capabilities": {
             "operation": "analysis",
             "baseline": "1.16.5",
@@ -437,7 +465,16 @@ def main():
         "data": {
             "turnNumber": 0,
             "isDuringSearch": False,
-            "rootInfo": {"visits": 1, "winrate": 0.6, "currentPlayer": "B"},
+            "rootInfo": {
+                "visits": 1,
+                "winrate": 0.6,
+                "currentPlayer": "B",
+                "humanWinrate": 0.55,
+                "humanScoreMean": 1.5,
+                "humanScoreStdev": 4.0,
+                "humanStWrError": 0.03,
+                "humanStScoreError": 0.5,
+            },
             "moveInfos": [{"move": "D4", "visits": 1, "pv": ["D4", "E5"]}],
             "policy": [-1] + [1 / 81] * 81,
             "humanPolicy": [-1] + [1 / 81] * 81,

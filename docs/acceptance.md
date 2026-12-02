@@ -746,3 +746,29 @@ wheel installation imported the installed diagnostic/runtime modules and verifie
 contracts plus sanitized read-only status. The source archive includes the SSH fixture and
 runbook. Seven changed Markdown files had balanced fences and 61 valid local links/anchors.
 No actual local vault or development-node configuration was changed.
+
+
+## Human model bundle acceptance (2026-12-02)
+
+Spec: [NODE-BOT-MODEL](bot-model-support-handoff.md), [implementation ledger](bot-model-implementation.md),
+[operator instructions](human-models.md), [wire contract](../protocol/v1/model-bundles.md).
+The first standalone contract checkpoint is `3e91fff83a931acc87136697d395b95afd88b816`.
+Subsequent implementation refines generated supplemental validation and safe legacy labels;
+consumers must pin the final handoff snapshot. Compute and pairing stay 1.0.0.
+
+| Criterion | Executable evidence | Status / remaining acceptance |
+| --- | --- | --- |
+| BM-01 | test_human_setup, test_human_safety, baseline/artifact/config tests: explicit separate fetch/activation, both hashes, checked atomic save, failed/missing/corrupt preservation, idle lock and explicit disable; baseline never downloads HumanSL | local pass; target operator onboarding pending |
+| BM-02 | test_model_bundle: exact role/path/header/hash correspondence, unknown artifact refusal, missing/extra/wrong roles, malformed introspection cleanup, failed bounded probes, immutable safe manifest, bool forgery and restart requalification | local pass; real CPU evidence below; CUDA pending |
+| BM-03 | Resource tests plus bundle matrix: qualified-and-permitted intersection, allowed/unknown/missing profiles, required outputs, rejected overrides, legacy RL, unchanged semantic query and no rejected-work permits | local pass |
+| BM-04 | Legacy b89d153 validator, generated schema/catalogue/pins drift, corpus round trips; two-process old-session race regression, same-RL/new-HumanSL generation, reference stale-envelope and permit fencing | node/reference pass; actual site's manifest selection, queued-work re-selection and mixed-version compatibility pending |
+| BM-05 | Every final position checks humanPolicy shape, finite numeric values, illegal -1/pass last, booleans/overflow; nested human values; missing/noResults/warning/error; no normalization or move choice | local pass; actual CPU RL/raw/ownership and pass evidence below |
+| BM-06 | Real subprocess/loopback shared runtime with two bindings, same request IDs/profiles, aggregate limit, cancellation ACK/terminal separation, neighbour/revoke isolation, lease, restart, stale IDs; existing broader lifecycle tests retained | local pass; GPU memory/latency/concurrency and target recovery pending |
+| BM-07 | Explicit check --real-engine --scenario bundle; no download or synthetic fallback; actual Eigen CPU qualification and reference scenarios | CPU evidence being finalized below; CUDA/other backend/model combinations pending |
+| conservativePass | Boolean schema/catalogue, opt-in admission and semantic preservation; actual 1.16.5 false/true/false probe with retained history | CPU functional effect observed; GPU check pending; global analysis config unchanged |
+
+Verification before final device report: focused matrix 77 passed; complete suite 345 passed and
+2 explicitly opt-in checks skipped, followed by additional per-position/nested-value regressions.
+Synthetic smoke, both generators, Ruff and source/wheel boundary review passed. No publication,
+production connection or update of a running installation was performed. General managed model
+pool and separate NODE-18 game/site integration remain outside this acceptance.

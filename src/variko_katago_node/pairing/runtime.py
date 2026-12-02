@@ -3,12 +3,13 @@
 import asyncio
 
 from variko_katago_node.agent import Agent, AuthenticationError
-from variko_katago_node.engine import Engine, EngineError
+from variko_katago_node.engine import EngineError
 
 
 class DeviceRuntime:
     def __init__(self, engine, resources, *, ssl_context=None, node_id=None, diagnostics=None):
         self.engine, self.resources, self.ssl_context = engine, resources, ssl_context
+        engine.resources = resources
         self.entries = {}
         self.shutdown = asyncio.Event()
         self.monitor = None
@@ -62,12 +63,12 @@ class DeviceRuntime:
                 if self.diagnostics:
                     self.diagnostics.record("engine", "engine_failed", "failed", code="engine_lost")
                 previous = self.engine
+                # Fence authority synchronously before any startup/replacement await.
+                for agent, _stop, _task in list(self.entries.values()):
+                    if agent.current:
+                        await agent.current.lost()
                 await previous.close()
-                replacement = Engine(
-                    previous.command,
-                    startup_timeout=previous.startup_timeout,
-                    stop_timeout=previous.stop_timeout,
-                )
+                replacement = previous.replacement()
                 try:
                     if self.diagnostics:
                         self.diagnostics.record("engine", "engine_starting", "started")

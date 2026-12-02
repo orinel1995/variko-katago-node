@@ -1,5 +1,14 @@
 {
   "engine_version": "1.16.5",
+  "human_model": {
+    "id": "b18c384nbt-humanv0",
+    "url": "https://github.com/lightvector/KataGo/releases/download/v1.15.0/b18c384nbt-humanv0.bin.gz",
+    "sha256": "637746e44f0efe00ad1245a50aa9bbf0716efe364c43965ead97bd6835d84ab5",
+    "bytes": 99066230,
+    "source": "https://github.com/lightvector/KataGo/releases/tag/v1.15.0",
+    "license_source": "https://github.com/lightvector/KataGo/blob/v1.16.5/LICENSE",
+    "redistribution": "explicit upstream download only; weights not bundled; no separate asset license asserted"
+  },
   "model": {
     "id": "kata1-b18c384nbt-s9996604416-d4316597426",
     "url": "https://media.katagotraining.org/uploaded/networks/models/kata1/kata1-b18c384nbt-s9996604416-d4316597426.bin.gz",

@@ -139,6 +139,11 @@ Depends on T05 and target environment decisions. Mock CI cannot close these crit
 
 ## Review focus
 
+HumanSL follow-up BM-01–BM-07 is tracked in the separate
+[implementation ledger](bot-model-implementation.md), retaining the original
+[handoff](bot-model-support-handoff.md). It adds a qualified dual-model bundle to the existing
+owners, an opt-in request boolean conservativePass, and explicit hardware/consumer gates.
+
 Review cancellation/final races, stale lease messages, profile changes while running, callbacks
 from replaced processes, and accidental private configuration in public artifacts. These cases
 belong to T02/T03/T04/T07 tests rather than a final informal checklist alone.

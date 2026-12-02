@@ -90,6 +90,18 @@
         }
       ]
     },
+    "models": [
+      {
+        "internalName": "SYNTHETIC-rl",
+        "name": "SYNTHETIC-rl",
+        "usesHumanSLProfile": false
+      },
+      {
+        "internalName": "SYNTHETIC-human",
+        "name": "SYNTHETIC-human",
+        "usesHumanSLProfile": true
+      }
+    ],
     "version": "1.16.5"
   },
   "node_id": "synthetic-node",
