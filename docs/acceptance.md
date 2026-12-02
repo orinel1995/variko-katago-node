@@ -764,7 +764,7 @@ consumers must pin the final handoff snapshot. Compute and pairing stay 1.0.0.
 | BM-04 | Legacy b89d153 validator, generated schema/catalogue/pins drift, corpus round trips; two-process old-session race regression, same-RL/new-HumanSL generation, reference stale-envelope and permit fencing | node/reference pass; actual site's manifest selection, queued-work re-selection and mixed-version compatibility pending |
 | BM-05 | Every final position checks humanPolicy shape, finite numeric values, illegal -1/pass last, booleans/overflow; nested human values; missing/noResults/warning/error; no normalization or move choice | local pass; actual CPU RL/raw/ownership and pass evidence below |
 | BM-06 | Real subprocess/loopback shared runtime with two bindings, same request IDs/profiles, aggregate limit, cancellation ACK/terminal separation, neighbour/revoke isolation, lease, restart, stale IDs; existing broader lifecycle tests retained | local pass; GPU memory/latency/concurrency and target recovery pending |
-| BM-07 | Explicit check --real-engine --scenario bundle; no download or synthetic fallback; actual Eigen CPU qualification and reference scenarios | CPU evidence being finalized below; CUDA/other backend/model combinations pending |
+| BM-07 | Explicit check --real-engine --scenario bundle; no download or synthetic fallback; actual Eigen CPU qualification and reference scenarios | CPU pass for the exact pair/settings below; CUDA/other backend/model combinations pending |
 | conservativePass | Boolean schema/catalogue, opt-in admission and semantic preservation; actual 1.16.5 false/true/false probe with retained history | CPU functional effect observed; GPU check pending; global analysis config unchanged |
 
 Verification before final device report: focused matrix 77 passed; complete suite 345 passed and
@@ -772,3 +772,59 @@ Verification before final device report: focused matrix 77 passed; complete suit
 Synthetic smoke, both generators, Ruff and source/wheel boundary review passed. No publication,
 production connection or update of a running installation was performed. General managed model
 pool and separate NODE-18 game/site integration remain outside this acceptance.
+
+### Committed real CPU evidence
+
+Executed runtime commit **3075dfa73c29c768c484779947e475b00e78918d** with the separate ignored
+`local/bm/node.toml`, using the command in [human-cpu-20261202.json](evidence/human-cpu-20261202.json).
+The final documentation handoff commit contains this unchanged runtime implementation.
+
+- Actual Windows Eigen(CPU) 1.16.5 reports upstream revision
+  `ba938676d7f42d70950b3a535af2466fb642008c`; executable SHA-256
+  `51a843fe317bafa85ca9e277b9994f1514725ed86c746b6b27976973917a858e`.
+  Engine settings SHA-256 `faf03dc3714fff71bee7b6d70a846a79774f4bcaca5c8915ee4166d822c8ed2c`.
+- RL and HumanSL artifact digests, safe internal identities, 29 profiles and effective policy
+  are in the report. Bundle ID `740cc826318b467482f74ab86945751d8fa9b85d6860ef773d6a3656a4ed11d3`.
+  Both files are loaded into one process, not merely present on disk or enabled by a flag.
+- All 29 profiles completed one visit on 9x9, producing 29 distinct humanPolicy fingerprints;
+  sampled per-query latency 0.594–0.719s after startup. rank_20k/rank_5k/rank_9d also completed
+  one visit on 19x19 with 362-element policies in 1.688/0.890/0.797s. Occupied-point illegal
+  entry, final pass slot, near-one raw sums and unchanged RL raw values/ownership were checked.
+- Initial startup took 6.422s. Maximum sampled process-tree RSS over these dual-model queries
+  was **1,097,441,280 bytes (~1047 MiB)**, one process, complete sample. Separate RL-only samples
+  reached **565,854,208 bytes (~540 MiB)**. Different warm-up/workloads mean this is not a controlled
+  model-only memory delta, allocator peak or sustained-load performance promise.
+- Same-profile/same-request-ID tasks on two binding connections isolated cancellation from the
+  neighbour. `cancelled`, neighbour `completed`, `lease_expired`, new session after process loss,
+  repeated qualification, rejection of a stale-session envelope and surviving-binding work all
+  passed. Final permits: **0**.
+- conservativePass false/true/false with retained pre-root history returned terminal-pass
+  winrate 1/0.0662130713/1 and scoreLead 73.5/-0.460604072/73.5 on the synthetic Tromp-Taylor probe.
+  These are engine observations, not node-owned game scoring or move selection.
+- [Real CLI activation evidence](evidence/human-activation-20261202.json): fetch reused the verified
+  local artifact, explicit disable and enable each completed real checks, main RL and node config
+  identity stayed the same, and a synthetic vault sentinel was byte-preserved. The test used a
+  separate operator configuration and did not update any working site installation.
+- Local hardware inspection found Intel Iris Xe, no NVIDIA device. `real_gpu_verified=false`
+  and `gpu_memory=not_measured` are intentional. CUDA/VRAM, target concurrency/responsiveness,
+  other model/backend pairs and actual consumer integration remain **pending**.
+
+### Final local gates on the committed implementation
+
+- `python -m pytest -q tests --tb=short -r s`: **354 passed, 2 skipped**, 351.69s.
+  Skips: `test_connection_container.py` requires KATAGO_RUN_CONTAINER plus prepared Linux wheelhouse;
+  `test_connection_real_ssh.py` requires KATAGO_RUN_REAL_SSH plus a local Docker Linux daemon.
+  Neither was represented as a new real container/SSH pass.
+- `python tools/generate_protocol.py --check` and `python tools/generate_pairing.py --check`: pass.
+- `python -m ruff check .`, `python -m ruff format --check .`, `git diff --check`: pass.
+- Explicit synthetic smoke: pass; also passed from the final locally built wheel in an isolated
+  target directory with `python -I`. This is not the real engine evidence above.
+- `python -m build --no-isolation`, `python tools/review_artifacts.py`: pass. Source/wheel exclude
+  weights, executables, local config/vault, caches and non-fixture private keys. The new legacy
+  schema fixture and sanitized evidence are included in source; packaged generated contract
+  copies and pins match. Extracted-source protocol/package checks: **25 passed**.
+- The build snapshot precedes this final verification record, which changes documentation only.
+  Runtime code is the actual tested commit 3075dfa; no version/package was published.
+- Final primary-agent review covered qualification failure cleanup, identity/path projection,
+  forged policy booleans, same-RL/changed-HumanSL generation, per-position output validation,
+  cancel ACK vs terminal permits, checked activation and artifact overwrite protection.

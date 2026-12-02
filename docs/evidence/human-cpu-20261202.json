@@ -1,0 +1,925 @@
+{
+  "backend_configured": "cpu",
+  "board19_profiles": [
+    {
+      "accepted": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "human_policy_length": 362,
+      "observed": {
+        "visits": {
+          "2": 1
+        }
+      },
+      "profile": "rank_20k",
+      "requested": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "seconds": 1.688
+    },
+    {
+      "accepted": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "human_policy_length": 362,
+      "observed": {
+        "visits": {
+          "2": 1
+        }
+      },
+      "profile": "rank_5k",
+      "requested": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "seconds": 0.89
+    },
+    {
+      "accepted": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "human_policy_length": 362,
+      "observed": {
+        "visits": {
+          "2": 1
+        }
+      },
+      "profile": "rank_9d",
+      "requested": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "seconds": 0.797
+    }
+  ],
+  "cancel_reason": "cancelled",
+  "capabilities": {
+    "baseline": "1.16.5",
+    "bundle_id": "740cc826318b467482f74ab86945751d8fa9b85d6860ef773d6a3656a4ed11d3",
+    "human_model": true,
+    "human_profiles": [
+      "rank_20k",
+      "rank_19k",
+      "rank_18k",
+      "rank_17k",
+      "rank_16k",
+      "rank_15k",
+      "rank_14k",
+      "rank_13k",
+      "rank_12k",
+      "rank_11k",
+      "rank_10k",
+      "rank_9k",
+      "rank_8k",
+      "rank_7k",
+      "rank_6k",
+      "rank_5k",
+      "rank_4k",
+      "rank_3k",
+      "rank_2k",
+      "rank_1k",
+      "rank_1d",
+      "rank_2d",
+      "rank_3d",
+      "rank_4d",
+      "rank_5d",
+      "rank_6d",
+      "rank_7d",
+      "rank_8d",
+      "rank_9d"
+    ],
+    "max_turns": 2,
+    "model": "9d7a6afed8ff5b74894727e156f04f0cd36060a24824892008fbb6e0cba51f1d",
+    "operation": "analysis",
+    "overrides": [
+      "humanSLProfile",
+      "conservativePass",
+      "ignorePreRootHistory"
+    ],
+    "query_fields": [
+      "allowMoves",
+      "analysisPVLen",
+      "analyzeTurns",
+      "avoidMoves",
+      "boardXSize",
+      "boardYSize",
+      "includeMovesOwnership",
+      "includeMovesOwnershipStdev",
+      "includeNoResultValue",
+      "includeOwnership",
+      "includeOwnershipStdev",
+      "includePVVisits",
+      "includePolicy",
+      "initialPlayer",
+      "initialStones",
+      "komi",
+      "moves",
+      "overrideSettings",
+      "priorities",
+      "priority",
+      "reportDuringSearchEvery",
+      "rootFpuReductionMax",
+      "rootPolicyTemperature",
+      "rules",
+      "whiteHandicapBonus"
+    ]
+  },
+  "command": "python -m variko_katago_node check --real-engine --config local/bm/node.toml --scenario bundle",
+  "conservative_pass": {
+    "ignorePreRootHistory": false,
+    "observations": [
+      {
+        "accepted": {
+          "maxTime": 10,
+          "maxVisits": 2
+        },
+        "conservativePass": false,
+        "observed": {
+          "visits": {
+            "2": 2
+          }
+        },
+        "pass_scoreLead": 73.5,
+        "pass_winrate": 1.0,
+        "requested": {
+          "maxTime": 10,
+          "maxVisits": 2
+        },
+        "seconds": 0.641
+      },
+      {
+        "accepted": {
+          "maxTime": 10,
+          "maxVisits": 2
+        },
+        "conservativePass": true,
+        "observed": {
+          "visits": {
+            "2": 2
+          }
+        },
+        "pass_scoreLead": -0.460603356,
+        "pass_winrate": 0.0662131906,
+        "requested": {
+          "maxTime": 10,
+          "maxVisits": 2
+        },
+        "seconds": 1.219
+      },
+      {
+        "accepted": {
+          "maxTime": 10,
+          "maxVisits": 2
+        },
+        "conservativePass": false,
+        "observed": {
+          "visits": {
+            "2": 2
+          }
+        },
+        "pass_scoreLead": 73.5,
+        "pass_winrate": 1.0,
+        "requested": {
+          "maxTime": 10,
+          "maxVisits": 2
+        },
+        "seconds": 0.015
+      }
+    ],
+    "rules": "tromp-taylor",
+    "status": "observed"
+  },
+  "engine": {
+    "bundle": {
+      "bundle_id": "740cc826318b467482f74ab86945751d8fa9b85d6860ef773d6a3656a4ed11d3",
+      "engine_version": "1.16.5",
+      "human_profiles": [
+        "rank_20k",
+        "rank_19k",
+        "rank_18k",
+        "rank_17k",
+        "rank_16k",
+        "rank_15k",
+        "rank_14k",
+        "rank_13k",
+        "rank_12k",
+        "rank_11k",
+        "rank_10k",
+        "rank_9k",
+        "rank_8k",
+        "rank_7k",
+        "rank_6k",
+        "rank_5k",
+        "rank_4k",
+        "rank_3k",
+        "rank_2k",
+        "rank_1k",
+        "rank_1d",
+        "rank_2d",
+        "rank_3d",
+        "rank_4d",
+        "rank_5d",
+        "rank_6d",
+        "rank_7d",
+        "rank_8d",
+        "rank_9d"
+      ],
+      "manifest_version": 1,
+      "models": [
+        {
+          "internal_name": "kata1-b18c384nbt-s9996604416-d4316597426",
+          "role": "rl",
+          "sha256": "9d7a6afed8ff5b74894727e156f04f0cd36060a24824892008fbb6e0cba51f1d"
+        },
+        {
+          "internal_name": "b18c384nbt-humanv0",
+          "role": "human",
+          "sha256": "637746e44f0efe00ad1245a50aa9bbf0716efe364c43965ead97bd6835d84ab5"
+        }
+      ]
+    },
+    "git_hash": "ba938676d7f42d70950b3a535af2466fb642008c",
+    "models": [
+      {
+        "internalName": "kata1-b18c384nbt-s9996604416-d4316597426",
+        "maxBatchSize": 2,
+        "name": "kata1-b18c384nbt-s9996604416-d4316597426",
+        "usesHumanSLProfile": false,
+        "usingFP16": "auto",
+        "version": 14
+      },
+      {
+        "internalName": "b18c384nbt-humanv0",
+        "maxBatchSize": 2,
+        "name": "b18c384nbt-humanv0",
+        "usesHumanSLProfile": true,
+        "usingFP16": "auto",
+        "version": 15
+      }
+    ],
+    "version": "1.16.5"
+  },
+  "engine_config_sha256": "faf03dc3714fff71bee7b6d70a846a79774f4bcaca5c8915ee4166d822c8ed2c",
+  "engine_version_command": "KataGo v1.16.5\nGit revision: ba938676d7f42d70950b3a535af2466fb642008c\nCompile Time: May 25 2026 12:43:14\nUsing Eigen(CPU) backend\nCompiled to support contributing to online distributed selfplay",
+  "environment": {
+    "architecture": "AMD64",
+    "logical_cpus": 16,
+    "nvidia_acceptance": "pending_no_device",
+    "observed_display_gpu": "Intel Iris Xe",
+    "os": "Windows",
+    "os_version": "10.0.26300",
+    "python": "3.12.7",
+    "ram_bytes": 34070585344
+  },
+  "executable_sha256": "51a843fe317bafa85ca9e277b9994f1514725ed86c746b6b27976973917a858e",
+  "final_permits": 0,
+  "gpu_memory": "not_measured",
+  "lease_reason": "lease_expired",
+  "memory": {
+    "complete": true,
+    "process_count": 1,
+    "rss_bytes": 1097441280,
+    "scope": "process_tree_sum"
+  },
+  "mode": "real-bundle-scenario",
+  "model_sha256": "9d7a6afed8ff5b74894727e156f04f0cd36060a24824892008fbb6e0cba51f1d",
+  "neighbour_reason": "completed",
+  "policy": {
+    "disabled_fields": [],
+    "human_model": true,
+    "max_concurrent": 2,
+    "max_time": 30,
+    "max_visits": 100,
+    "model": "9d7a6afed8ff5b74894727e156f04f0cd36060a24824892008fbb6e0cba51f1d",
+    "overrides": [
+      "humanSLProfile",
+      "conservativePass",
+      "ignorePreRootHistory"
+    ]
+  },
+  "profiles": [
+    {
+      "accepted": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "human_policy_sha256": "3b7334d9ba7443233e9e7bd4d6952317befb81b3662938122729b4ce1404bd15",
+      "nonnegative_sum": 1.0000003,
+      "observed": {
+        "visits": {
+          "2": 1
+        }
+      },
+      "pass": 1.2770487e-05,
+      "profile": "rank_20k",
+      "requested": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "seconds": 0.719
+    },
+    {
+      "accepted": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "human_policy_sha256": "2ca2cdfb31ba22e75a5e726166dab6acb5219932de31dc654b6ff85d0b01c19b",
+      "nonnegative_sum": 1.0,
+      "observed": {
+        "visits": {
+          "2": 1
+        }
+      },
+      "pass": 1.37854558e-05,
+      "profile": "rank_19k",
+      "requested": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "seconds": 0.656
+    },
+    {
+      "accepted": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "human_policy_sha256": "d7587d146c12ae76b056df564d28ee653020d8b288d83fbb0e0c437c6297a9bc",
+      "nonnegative_sum": 1.0000001,
+      "observed": {
+        "visits": {
+          "2": 1
+        }
+      },
+      "pass": 1.18828266e-05,
+      "profile": "rank_18k",
+      "requested": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "seconds": 0.719
+    },
+    {
+      "accepted": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "human_policy_sha256": "516151ed42e30dbc14a2b2faf868355f6f83b3f4841b6b3e47a689d38fb0b0b0",
+      "nonnegative_sum": 1.0000004,
+      "observed": {
+        "visits": {
+          "2": 1
+        }
+      },
+      "pass": 1.07167571e-05,
+      "profile": "rank_17k",
+      "requested": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "seconds": 0.672
+    },
+    {
+      "accepted": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "human_policy_sha256": "7005d28294762de1fde70322780c9847f552d6b0bda61c3bee10cd633ecf1b97",
+      "nonnegative_sum": 1.0,
+      "observed": {
+        "visits": {
+          "2": 1
+        }
+      },
+      "pass": 8.94419372e-06,
+      "profile": "rank_16k",
+      "requested": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "seconds": 0.609
+    },
+    {
+      "accepted": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "human_policy_sha256": "0a0ceee662e4d11d387580be12d4ae4ef56659bb5454ec070e08c3e618f5dcb1",
+      "nonnegative_sum": 1.0,
+      "observed": {
+        "visits": {
+          "2": 1
+        }
+      },
+      "pass": 8.19436718e-06,
+      "profile": "rank_15k",
+      "requested": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "seconds": 0.594
+    },
+    {
+      "accepted": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "human_policy_sha256": "12f3948b76520a9b99bc3cd95b1207acc91fa246afb13a334b5c58f3b66117ab",
+      "nonnegative_sum": 1.0000001,
+      "observed": {
+        "visits": {
+          "2": 1
+        }
+      },
+      "pass": 8.77852563e-06,
+      "profile": "rank_14k",
+      "requested": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "seconds": 0.625
+    },
+    {
+      "accepted": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "human_policy_sha256": "ae8a1e389e0cb8dd14013cd61654bb3a00a751c1537f3584de1b3c1f12ab689f",
+      "nonnegative_sum": 1.0,
+      "observed": {
+        "visits": {
+          "2": 1
+        }
+      },
+      "pass": 6.55151007e-06,
+      "profile": "rank_13k",
+      "requested": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "seconds": 0.656
+    },
+    {
+      "accepted": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "human_policy_sha256": "522495619a45683a6b5d58e343075910b6b99ea7075ee0fb03fb3d2f10c9e85e",
+      "nonnegative_sum": 0.9999998,
+      "observed": {
+        "visits": {
+          "2": 1
+        }
+      },
+      "pass": 9.75836065e-06,
+      "profile": "rank_12k",
+      "requested": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "seconds": 0.594
+    },
+    {
+      "accepted": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "human_policy_sha256": "7a44fd750cb2f2ee5e810c0f2eaeec2c8cb9eab75c923c9e48623d85256c3fe6",
+      "nonnegative_sum": 0.9999999,
+      "observed": {
+        "visits": {
+          "2": 1
+        }
+      },
+      "pass": 5.25800442e-06,
+      "profile": "rank_11k",
+      "requested": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "seconds": 0.609
+    },
+    {
+      "accepted": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "human_policy_sha256": "200bd3b9a696b64eccbe2598c9bba8e7184f4ba3b06f009e18bd56c2524f1f93",
+      "nonnegative_sum": 1.0,
+      "observed": {
+        "visits": {
+          "2": 1
+        }
+      },
+      "pass": 8.43002636e-06,
+      "profile": "rank_10k",
+      "requested": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "seconds": 0.625
+    },
+    {
+      "accepted": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "human_policy_sha256": "03493936577ed5fd5923f428437a59af4029dad49c04b08bda7d1dae4c3d92db",
+      "nonnegative_sum": 0.9999998,
+      "observed": {
+        "visits": {
+          "2": 1
+        }
+      },
+      "pass": 4.9805617e-06,
+      "profile": "rank_9k",
+      "requested": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "seconds": 0.672
+    },
+    {
+      "accepted": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "human_policy_sha256": "cc401d25afbdfe9b4bf59bdf7615288dd2a2268f8393ac82667f5c27258ad254",
+      "nonnegative_sum": 0.9999997,
+      "observed": {
+        "visits": {
+          "2": 1
+        }
+      },
+      "pass": 6.65449852e-06,
+      "profile": "rank_8k",
+      "requested": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "seconds": 0.719
+    },
+    {
+      "accepted": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "human_policy_sha256": "41ea774212c02f00b3ab67b75e24cf12d5d9f6f3712a7844dc06f33b3d0dd00f",
+      "nonnegative_sum": 1.0,
+      "observed": {
+        "visits": {
+          "2": 1
+        }
+      },
+      "pass": 4.93032303e-06,
+      "profile": "rank_7k",
+      "requested": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "seconds": 0.625
+    },
+    {
+      "accepted": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "human_policy_sha256": "d3892864d39a1d9e50e080747d598bce400b0e4a4e4c1d5898bde2175a705b18",
+      "nonnegative_sum": 1.0000001,
+      "observed": {
+        "visits": {
+          "2": 1
+        }
+      },
+      "pass": 6.87977808e-06,
+      "profile": "rank_6k",
+      "requested": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "seconds": 0.641
+    },
+    {
+      "accepted": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "human_policy_sha256": "b6d7cc9e0c4fba3f10301a1ee2022213a7283cd492d05360288be263d13ffc4a",
+      "nonnegative_sum": 0.9999998,
+      "observed": {
+        "visits": {
+          "2": 1
+        }
+      },
+      "pass": 6.81604342e-06,
+      "profile": "rank_5k",
+      "requested": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "seconds": 0.64
+    },
+    {
+      "accepted": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "human_policy_sha256": "bdff257083f7025db2561659d8855adbf4b1943273d601959110bf08cb166099",
+      "nonnegative_sum": 0.9999999,
+      "observed": {
+        "visits": {
+          "2": 1
+        }
+      },
+      "pass": 4.84458678e-06,
+      "profile": "rank_4k",
+      "requested": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "seconds": 0.64
+    },
+    {
+      "accepted": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "human_policy_sha256": "10ea88ce928577b4457b91d81d116878fc477c84ed119f5b0bd4cd8a7137f1f5",
+      "nonnegative_sum": 1.0,
+      "observed": {
+        "visits": {
+          "2": 1
+        }
+      },
+      "pass": 8.84257679e-06,
+      "profile": "rank_3k",
+      "requested": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "seconds": 0.656
+    },
+    {
+      "accepted": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "human_policy_sha256": "9b939a38b9498d543f0b37ed2c7155c753a101908e70ab34a11fd4f29c0c6fe4",
+      "nonnegative_sum": 0.9999996,
+      "observed": {
+        "visits": {
+          "2": 1
+        }
+      },
+      "pass": 6.15675344e-06,
+      "profile": "rank_2k",
+      "requested": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "seconds": 0.656
+    },
+    {
+      "accepted": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "human_policy_sha256": "e6927aa9ee388fd187423199a2a7363954f5f71d6a110cb3c2336044b26a6491",
+      "nonnegative_sum": 1.0000003,
+      "observed": {
+        "visits": {
+          "2": 1
+        }
+      },
+      "pass": 8.84182828e-06,
+      "profile": "rank_1k",
+      "requested": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "seconds": 0.703
+    },
+    {
+      "accepted": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "human_policy_sha256": "864861efb5be508d5de09ab0f6d5e8902d4ff46273afc8e454c8e1a0f76c2d51",
+      "nonnegative_sum": 1.0000001,
+      "observed": {
+        "visits": {
+          "2": 1
+        }
+      },
+      "pass": 6.72150236e-06,
+      "profile": "rank_1d",
+      "requested": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "seconds": 0.671
+    },
+    {
+      "accepted": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "human_policy_sha256": "5dd6c9ae021d5e2316064cd332f7650a4c55cfe071120d439b3784728bb30d45",
+      "nonnegative_sum": 0.9999998,
+      "observed": {
+        "visits": {
+          "2": 1
+        }
+      },
+      "pass": 8.15359272e-06,
+      "profile": "rank_2d",
+      "requested": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "seconds": 0.609
+    },
+    {
+      "accepted": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "human_policy_sha256": "ae2ccbf3fe40e2c7eac8d2a72f0b4ff8bf2c86f6723b27287fbbb9f1687fae68",
+      "nonnegative_sum": 0.9999997,
+      "observed": {
+        "visits": {
+          "2": 1
+        }
+      },
+      "pass": 6.03108492e-06,
+      "profile": "rank_3d",
+      "requested": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "seconds": 0.641
+    },
+    {
+      "accepted": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "human_policy_sha256": "b520f41e8275a1c0c93708aa4db1648a96dede7987a49c94544c19350c92dca9",
+      "nonnegative_sum": 1.0,
+      "observed": {
+        "visits": {
+          "2": 1
+        }
+      },
+      "pass": 6.56028351e-06,
+      "profile": "rank_4d",
+      "requested": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "seconds": 0.64
+    },
+    {
+      "accepted": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "human_policy_sha256": "6ad6a6790fba0b3ee5f98719af14da59c8629ff994e27e1825dd797ee3350815",
+      "nonnegative_sum": 1.0000001,
+      "observed": {
+        "visits": {
+          "2": 1
+        }
+      },
+      "pass": 7.80607206e-06,
+      "profile": "rank_5d",
+      "requested": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "seconds": 0.657
+    },
+    {
+      "accepted": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "human_policy_sha256": "3d9134b345a45d592e0be38b036da65b91f8fafdff6cbb4fca8b6229ec32c3a0",
+      "nonnegative_sum": 1.0,
+      "observed": {
+        "visits": {
+          "2": 1
+        }
+      },
+      "pass": 6.15930094e-06,
+      "profile": "rank_6d",
+      "requested": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "seconds": 0.641
+    },
+    {
+      "accepted": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "human_policy_sha256": "987b99f59c657d6fda484c89fc27c1dfb41248a76f004e386ed9c4ab503e0045",
+      "nonnegative_sum": 1.0,
+      "observed": {
+        "visits": {
+          "2": 1
+        }
+      },
+      "pass": 7.73618285e-06,
+      "profile": "rank_7d",
+      "requested": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "seconds": 0.657
+    },
+    {
+      "accepted": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "human_policy_sha256": "1d62bf2486b1476c4c5598fc7a903dbe73245012e0d30c1419c588ccb8db7a3c",
+      "nonnegative_sum": 1.0000003,
+      "observed": {
+        "visits": {
+          "2": 1
+        }
+      },
+      "pass": 8.21551475e-06,
+      "profile": "rank_8d",
+      "requested": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "seconds": 0.64
+    },
+    {
+      "accepted": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "human_policy_sha256": "ccbd12459f1174660dd1012c3df941f5e772fae60eb825e6a5ba7110145ceac8",
+      "nonnegative_sum": 1.0000001,
+      "observed": {
+        "visits": {
+          "2": 1
+        }
+      },
+      "pass": 7.82883581e-06,
+      "profile": "rank_9d",
+      "requested": {
+        "maxTime": 10,
+        "maxVisits": 1
+      },
+      "seconds": 0.687
+    }
+  ],
+  "real_gpu_verified": false,
+  "restart_session_changed": true,
+  "rl_only_comparison": {
+    "samples": [
+      {
+        "board_size": 9,
+        "memory": {
+          "complete": true,
+          "process_count": 1,
+          "rss_bytes": 564867072,
+          "scope": "process_tree_sum"
+        },
+        "observed": {
+          "visits": {
+            "2": 1
+          }
+        },
+        "seconds": 0.454
+      },
+      {
+        "board_size": 19,
+        "memory": {
+          "complete": true,
+          "process_count": 1,
+          "rss_bytes": 565854208,
+          "scope": "process_tree_sum"
+        },
+        "observed": {
+          "visits": {
+            "2": 1
+          }
+        },
+        "seconds": 0.703
+      }
+    ],
+    "startup_seconds": 2.296
+  },
+  "source_commit": "3075dfa73c29c768c484779947e475b00e78918d",
+  "startup_seconds": 6.422
+}

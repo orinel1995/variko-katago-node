@@ -1,0 +1,16 @@
+{
+  "bundle_id": "740cc826318b467482f74ab86945751d8fa9b85d6860ef773d6a3656a4ed11d3",
+  "checks": [
+    "completed",
+    "completed"
+  ],
+  "mode": "real-engine-cli-activation",
+  "primary_model_and_node_config_id_preserved": true,
+  "source_commit": "3075dfa73c29c768c484779947e475b00e78918d",
+  "statuses": [
+    "verified",
+    "human_disabled",
+    "human_enabled"
+  ],
+  "vault_sentinel_preserved": true
+}

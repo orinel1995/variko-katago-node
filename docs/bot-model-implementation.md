@@ -9,12 +9,12 @@ No deployment, publication, production access or changes in another repository.
 
 | Step | Criteria | Deliverable / evidence gate | State |
 | --- | --- | --- | --- |
-| 1 | BM-04, conservativePass | Generated manifest/capabilities schemas, catalogue, pins, synthetic corpus; old schema consumer; explicit compatibility decision; separate contract commit | contract passed; runtime fencing and actual consumer still pending |
+| 1 | BM-04, conservativePass | Generated manifest/capabilities schemas, catalogue, pins, synthetic corpus; old schema consumer; explicit compatibility decision; separate contract commit | contract and node fencing passed; actual consumer still pending |
 | 2 | BM-02/03/05 | Immutable loaded bundle, role/artifact/internal identity verification, reserved startup probe, effective policy, output validation; focused RED/GREEN tests | implemented; focused pass |
 | 3 | BM-04/06 | Engine-generation session fence, restart requalification, shared permits, same-profile concurrent work, targeted cancellation/revoke/lease and late output tests | implemented; focused pass |
 | 4 | BM-01 | Pinned explicit fetch/enable/disable using existing artifact/config/lease owners; check before atomic save; doctor/setup instructions; preservation regressions | implemented; focused pass |
-| 5 | BM-07, conservativePass | Opt-in real bundle checker; actual CPU run with digests, profiles, pass, cancel/restart, memory/latency; GPU only if available | actual CPU 9x9 passed; expanded 19x19 rerun pending; CUDA unavailable |
-| 6 | All | Related tests, default suite, generators, smoke, lint/format, build/artifact review, self-review, local commits and consumer handoff | pending |
+| 5 | BM-07, conservativePass | Opt-in real bundle checker; actual CPU run with digests, profiles, pass, cancel/restart, memory/latency; GPU only if available | actual CPU 9x9/19x19 and CLI activation passed on 3075dfa; CUDA unavailable |
+| 6 | All | Related tests, default suite, generators, smoke, lint/format, build/artifact review, self-review, local commits and consumer handoff | local gates passed; exact external pending gates in handoff |
 
 ## Decisions and shared interfaces
 
@@ -83,5 +83,19 @@ cleanup, safe legacy model labels, and per-final-position/nested HumanSL numeric
 Source/wheel build and artifact review pass; isolated wheel smoke passes; extracted sdist
 protocol/package tests: 25 passed (pre-final help/fixture-only updates).
 
-Remaining: final complete suite on final source, CPU/19x19 evidence and RL-only memory sample,
-final artifact refresh/evidence/commit handoff. No site, production, GPU or installed-node update.
+CPU final check on committed runtime 3075dfa passed: 29 profiles (9x9), 3 (19x19), RL preservation,
+pass effect, cancelled neighbour isolation, lease, restart, stale-generation rejection, zero permits.
+Sampled RSS 1,097,441,280 bytes dual vs 565,854,208 RL-only (different warmed workloads).
+Explicit real CLI fetch-reuse/disable/enable passed using separate local/bm/operator config and
+synthetic vault sentinel. Public sanitized reports are in docs/evidence/human-*.json.
+
+Final complete suite on runtime commit 3075dfa: **354 passed, 2 skipped** in 351.69s. Skips are
+explicit container and isolated real SSH opt-ins, not fake passes. Both generators --check,
+Ruff check/format, synthetic smoke, refreshed source/wheel build and boundary review passed.
+Final isolated wheel smoke passed; 25 protocol/package tests from extracted sdist passed, with
+legacy schema and actual sanitized evidence included. Self-review was performed by the primary
+agent as requested; all found implementation defects were fixed with focused regressions.
+
+Handoff: [bot-model-handoff.md](bot-model-handoff.md). No source work remains in this assignment.
+Actual consumer selection/fencing, CUDA/VRAM, other model pairs and sustained device acceptance
+remain explicitly pending. No site, production, GPU or installed-node update was performed.
