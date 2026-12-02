@@ -187,6 +187,9 @@
             "antiMirror": {
               "type": "boolean"
             },
+            "conservativePass": {
+              "type": "boolean"
+            },
             "cpuctExploration": {
               "type": "number"
             },
@@ -693,6 +696,9 @@
               "additionalProperties": false,
               "properties": {
                 "antiMirror": {
+                  "type": "boolean"
+                },
+                "conservativePass": {
                   "type": "boolean"
                 },
                 "cpuctExploration": {

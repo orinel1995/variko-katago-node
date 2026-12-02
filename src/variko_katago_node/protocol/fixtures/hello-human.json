@@ -1,0 +1,99 @@
+{
+  "capabilities": {
+    "baseline": "1.16.5",
+    "bundle_id": "d99fc50a33e18bdd472d3a29fc16ef5b866b001fbb7dfdd7ac217c8771c19087",
+    "human_model": true,
+    "human_profiles": [
+      "rank_20k",
+      "rank_19k",
+      "rank_18k",
+      "rank_17k",
+      "rank_16k",
+      "rank_15k",
+      "rank_14k",
+      "rank_13k",
+      "rank_12k",
+      "rank_11k",
+      "rank_10k",
+      "rank_9k",
+      "rank_8k",
+      "rank_7k",
+      "rank_6k",
+      "rank_5k",
+      "rank_4k",
+      "rank_3k",
+      "rank_2k",
+      "rank_1k",
+      "rank_1d",
+      "rank_2d",
+      "rank_3d",
+      "rank_4d",
+      "rank_5d",
+      "rank_6d",
+      "rank_7d",
+      "rank_8d",
+      "rank_9d"
+    ],
+    "model": "1111111111111111111111111111111111111111111111111111111111111111",
+    "operation": "analysis",
+    "overrides": [
+      "humanSLProfile",
+      "conservativePass"
+    ]
+  },
+  "engine": {
+    "bundle": {
+      "bundle_id": "d99fc50a33e18bdd472d3a29fc16ef5b866b001fbb7dfdd7ac217c8771c19087",
+      "engine_version": "1.16.5",
+      "human_profiles": [
+        "rank_20k",
+        "rank_19k",
+        "rank_18k",
+        "rank_17k",
+        "rank_16k",
+        "rank_15k",
+        "rank_14k",
+        "rank_13k",
+        "rank_12k",
+        "rank_11k",
+        "rank_10k",
+        "rank_9k",
+        "rank_8k",
+        "rank_7k",
+        "rank_6k",
+        "rank_5k",
+        "rank_4k",
+        "rank_3k",
+        "rank_2k",
+        "rank_1k",
+        "rank_1d",
+        "rank_2d",
+        "rank_3d",
+        "rank_4d",
+        "rank_5d",
+        "rank_6d",
+        "rank_7d",
+        "rank_8d",
+        "rank_9d"
+      ],
+      "manifest_version": 1,
+      "models": [
+        {
+          "internal_name": "SYNTHETIC-rl",
+          "role": "rl",
+          "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        {
+          "internal_name": "SYNTHETIC-human",
+          "role": "human",
+          "sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+        }
+      ]
+    },
+    "version": "1.16.5"
+  },
+  "node_id": "synthetic-node",
+  "session": "synthetic-session",
+  "type": "hello",
+  "version": "1.0.0"
+}

@@ -1,0 +1,29 @@
+{
+  "attempt_id": "attempt-one",
+  "budget": {
+    "maxTime": 2,
+    "maxVisits": 30
+  },
+  "lease_seconds": 30,
+  "model": "1111111111111111111111111111111111111111111111111111111111111111",
+  "query": {
+    "boardXSize": 9,
+    "boardYSize": 9,
+    "includePolicy": true,
+    "komi": 7.5,
+    "moves": [],
+    "overrideSettings": {
+      "humanSLProfile": "rank_5k"
+    },
+    "rules": "chinese"
+  },
+  "request_id": "synthetic-one",
+  "required_outputs": [
+    "humanPolicy",
+    "rootInfo",
+    "moveInfos"
+  ],
+  "session": "synthetic-session",
+  "type": "assign",
+  "version": "1.0.0"
+}

@@ -6,6 +6,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+HUMAN_PROFILES = [f"rank_{rank}k" for rank in range(20, 0, -1)] + [
+    f"rank_{rank}d" for rank in range(1, 10)
+]
 
 
 def obj(properties, required=()):
@@ -71,7 +74,13 @@ def build():
     overrides.update(
         {
             k: boolean
-            for k in ["ignorePreRootHistory", "antiMirror", "useUncertainty", "useNoisePruning"]
+            for k in [
+                "ignorePreRootHistory",
+                "antiMirror",
+                "useUncertainty",
+                "useNoisePruning",
+                "conservativePass",
+            ]
         }
     )
     overrides.update(
@@ -243,7 +252,57 @@ def build():
         "response_policy": "Preserve all output fields, including unknown future fields. "
         "Model/rules warnings fail the attempt to prevent semantic substitution.",
     }
-    return {"schema.json": schema, "engine-catalogue.json": catalogue}
+    digest = {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+    model = obj(
+        {
+            "role": {"enum": ["rl", "human"]},
+            "sha256": digest,
+            "internal_name": {"type": "string", "pattern": "^[A-Za-z0-9_.-]{1,128}$"},
+        },
+        ["role", "sha256", "internal_name"],
+    )
+    manifest = obj(
+        {
+            "manifest_version": {"const": 1},
+            "bundle_id": digest,
+            "engine_version": {"const": "1.16.5"},
+            "models": {**array(model, 2), "minItems": 1},
+            "human_profiles": {**array({"enum": HUMAN_PROFILES}, 29), "uniqueItems": True},
+        },
+        ["manifest_version", "bundle_id", "engine_version", "models", "human_profiles"],
+    )
+    capabilities = {
+        "type": "object",
+        "properties": {
+            "operation": {"const": "analysis"},
+            "baseline": {"const": "1.16.5"},
+            "model": ident,
+            "human_model": boolean,
+            "bundle_id": digest,
+            "human_profiles": {**array({"enum": HUMAN_PROFILES}, 29), "uniqueItems": True},
+            "overrides": array({"enum": list(overrides)}, 64),
+            "query_fields": array(string, 128),
+            "max_turns": {"type": "integer", "minimum": 1},
+        },
+        "required": ["operation", "model", "human_model", "human_profiles"],
+        "additionalProperties": True,
+    }
+    catalogue["human_profiles"] = HUMAN_PROFILES
+    catalogue["bundle_contract"] = {
+        "manifest_version": 1,
+        "schema": "bundle-manifest.schema.json",
+        "selector": "model remains the main RL slot; choose bundle from hello and pin to session",
+        "restart": "new engine requires a fresh session and manifest selection before readmission",
+        "conservativePass": "optional request-scoped boolean; requires advertised operator override",
+    }
+    for name, value in [("bundle-manifest", manifest), ("capabilities", capabilities)]:
+        value.update({"$schema": schema["$schema"], "$id": f"urn:variko-katago-node:{name}:1"})
+    return {
+        "schema.json": schema,
+        "engine-catalogue.json": catalogue,
+        "bundle-manifest.schema.json": manifest,
+        "capabilities.schema.json": capabilities,
+    }
 
 
 def main():
@@ -329,6 +388,59 @@ def main():
             **identity,
             "seq": 6,
             "data": {"turnNumber": 0, "isDuringSearch": False, "noResults": True},
+        },
+    }
+    roles = {"rl": "1" * 64, "human": "2" * 64}
+    bundle_id = hashlib.sha256(
+        json.dumps(roles, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    manifest = {
+        "manifest_version": 1,
+        "bundle_id": bundle_id,
+        "engine_version": "1.16.5",
+        "models": [
+            {"role": role, "sha256": roles[role], "internal_name": f"SYNTHETIC-{role}"}
+            for role in ["rl", "human"]
+        ],
+        "human_profiles": HUMAN_PROFILES,
+    }
+    samples["hello-human"] = {
+        "node_id": "synthetic-node",
+        "engine": {"version": "1.16.5", "bundle": manifest},
+        "capabilities": {
+            "operation": "analysis",
+            "baseline": "1.16.5",
+            "model": roles["rl"],
+            "bundle_id": bundle_id,
+            "human_model": True,
+            "human_profiles": HUMAN_PROFILES,
+            "overrides": ["humanSLProfile", "conservativePass"],
+        },
+    }
+    samples["assign-human"] = {
+        **samples["assign"],
+        "model": roles["rl"],
+        "query": {
+            **samples["assign"]["query"],
+            "includePolicy": True,
+            "overrideSettings": {"humanSLProfile": "rank_5k"},
+        },
+        "required_outputs": ["humanPolicy", "rootInfo", "moveInfos"],
+    }
+    samples["assign-conservative-pass"] = {
+        **samples["assign"],
+        "query": {**samples["assign"]["query"], "overrideSettings": {"conservativePass": False}},
+    }
+    samples["result-human"] = {
+        **identity,
+        "seq": 1,
+        "data": {
+            "turnNumber": 0,
+            "isDuringSearch": False,
+            "rootInfo": {"visits": 1, "winrate": 0.6, "currentPlayer": "B"},
+            "moveInfos": [{"move": "D4", "visits": 1, "pv": ["D4", "E5"]}],
+            "policy": [-1] + [1 / 81] * 81,
+            "humanPolicy": [-1] + [1 / 81] * 81,
         },
     }
     fixture_dir = ROOT / "protocol/v1/fixtures"

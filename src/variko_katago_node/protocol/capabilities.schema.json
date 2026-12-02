@@ -1,0 +1,113 @@
+{
+  "$id": "urn:variko-katago-node:capabilities:1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": true,
+  "properties": {
+    "baseline": {
+      "const": "1.16.5"
+    },
+    "bundle_id": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "human_model": {
+      "type": "boolean"
+    },
+    "human_profiles": {
+      "items": {
+        "enum": [
+          "rank_20k",
+          "rank_19k",
+          "rank_18k",
+          "rank_17k",
+          "rank_16k",
+          "rank_15k",
+          "rank_14k",
+          "rank_13k",
+          "rank_12k",
+          "rank_11k",
+          "rank_10k",
+          "rank_9k",
+          "rank_8k",
+          "rank_7k",
+          "rank_6k",
+          "rank_5k",
+          "rank_4k",
+          "rank_3k",
+          "rank_2k",
+          "rank_1k",
+          "rank_1d",
+          "rank_2d",
+          "rank_3d",
+          "rank_4d",
+          "rank_5d",
+          "rank_6d",
+          "rank_7d",
+          "rank_8d",
+          "rank_9d"
+        ]
+      },
+      "maxItems": 29,
+      "type": "array",
+      "uniqueItems": true
+    },
+    "max_turns": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "model": {
+      "maxLength": 128,
+      "minLength": 1,
+      "pattern": "^[!-~]+$",
+      "type": "string"
+    },
+    "operation": {
+      "const": "analysis"
+    },
+    "overrides": {
+      "items": {
+        "enum": [
+          "cpuctExploration",
+          "winLossUtilityFactor",
+          "staticScoreUtilityFactor",
+          "dynamicScoreUtilityFactor",
+          "playoutDoublingAdvantage",
+          "wideRootNoise",
+          "humanSLRootExploreProbWeightless",
+          "humanSLRootExploreProbWeightful",
+          "humanSLPlaExploreProbWeightless",
+          "humanSLPlaExploreProbWeightful",
+          "humanSLOppExploreProbWeightless",
+          "humanSLOppExploreProbWeightful",
+          "humanSLCpuctPermanent",
+          "humanSLCpuctExploration",
+          "subtreeValueBiasFactor",
+          "ignorePreRootHistory",
+          "antiMirror",
+          "useUncertainty",
+          "useNoisePruning",
+          "conservativePass",
+          "humanSLProfile",
+          "rootNumSymmetriesToSample"
+        ]
+      },
+      "maxItems": 64,
+      "type": "array"
+    },
+    "query_fields": {
+      "items": {
+        "maxLength": 4096,
+        "type": "string"
+      },
+      "maxItems": 128,
+      "type": "array"
+    }
+  },
+  "required": [
+    "operation",
+    "model",
+    "human_model",
+    "human_profiles"
+  ],
+  "type": "object"
+}
