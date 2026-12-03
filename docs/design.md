@@ -74,6 +74,14 @@ Profiles are calibrated by comparing one and two searches and ordinary interacti
 Changing a profile affects future admission. A local pause stops current requests with an explicit
 reason and prevents new assignments. It does not report interrupted work as completed.
 
+The accepted `maxTime` is passed unchanged to KataGo for each analyzed position. KataGo can
+finish its last inference after that limit. The node watchdog therefore waits for
+`maxTime * position_count + 2 seconds` before targeted timeout cancellation. This bounded
+completion grace does not increase the native search budget or the reported accepted budget.
+Normal final responses retain their actual visit counts, including counts below `maxVisits`.
+Cancellation, lease expiry and connection fencing remain authoritative during this grace;
+a result arriving after cancellation cannot turn that attempt into a completed attempt.
+
 ## Execution state and cancellation
 
 A request moves through accepted, running, cancelling, and a terminal state: completed, cancelled,

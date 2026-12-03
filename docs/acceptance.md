@@ -828,3 +828,33 @@ The final documentation handoff commit contains this unchanged runtime implement
 - Final primary-agent review covered qualification failure cleanup, identity/path projection,
   forged policy booleans, same-RL/changed-HumanSL generation, per-position output validation,
   cancel ACK vs terminal permits, checked activation and artifact overwrite protection.
+
+### Short search completion grace (2026-12-03)
+
+An actual CPU search with native `maxTime=10` finished normally at 10.438s, after the
+previous node watchdog deadline of 10.25s. The bridge now allows two seconds beyond
+the total per-position budget for the final inference and serialization. Native search
+parameters, requested/accepted/observed budgets, leases and cancellation authority are
+unchanged. This is a soft search limit with bounded completion grace, not an exact
+end-to-end response deadline. Protocol and pairing schemas/pins remain unchanged.
+
+| Criterion | Owner | Test/evidence | Status |
+| --- | --- | --- | --- |
+| WD-01: natural final after the native time limit preserves actual visits and budget | `engine.Engine._deadline` | `test_time_limited_final_keeps_actual_visits_and_native_budget`, single/multiple positions; both failed with `timeout` before the fix and pass after it | pass |
+| WD-02: timeout still targets only its request; cancellation stays authoritative | Engine lifecycle | `test_timeout_is_targeted_and_engine_reusable`, existing late-final/lease/cancel tests; 37 engine/resources/agent checks pass | pass |
+| WD-03: real CPU returns normal HumanSL results at a 10s limit | Engine bridge | Synthetic 9x9: 10.250s/9 visits; 19x19: 10.609s/8 visits; both `completed`, valid humanPolicy, empty active-query set; [sanitized evidence](evidence/time-limit-cpu-20261203.json) | pass for this CPU/model pair |
+
+Real checks used KataGo 1.16.5 and the RL/HumanSL digests already recorded in the
+[bundle handoff](bot-model-handoff.md), profile `rank_10k`, `conservativePass=true`,
+`maxVisits=64`, `maxTime=10`. These measurements are observations, not throughput or
+universal hardware guarantees. Both requests used the real shared Engine bridge and
+synthetic positions with one black stone at D4; the process closed normally afterwards.
+
+Verification: `python -m pytest -q tests` — **356 passed, 2 skipped**, 425.95s; the two
+opt-in container/real-SSH checks remain skipped. Ruff check/format, both generated-contract
+checks, synthetic CLI smoke, `python -m build --no-isolation`, artifact review and
+`git diff --check` passed. The package check preceded this documentation-only evidence
+record. Independent code review found no critical or important issues.
+
+GPU, long multi-position workloads and the 300s time-bound device gate were not rerun by
+this fix. No public version, push, publication or production deployment is part of it.

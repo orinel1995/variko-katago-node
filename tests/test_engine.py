@@ -75,12 +75,16 @@ async def test_process_reader_loss_cleanup(fake_command, mode):
 
 
 async def test_timeout_is_targeted_and_engine_reusable(fake_command):
-    async with Engine([*fake_command, "--delay", "0.2"]) as engine:
+    async with Engine([*fake_command, "--delay", "2.4"]) as engine:
+        pid = engine.pid
         one = await engine.submit(QUERY, {**BUDGET, "maxTime": 0.03})
         two = await engine.submit(QUERY, BUDGET)
-        assert (await one.wait()).reason == "timeout"
+        assert (await asyncio.wait_for(one.wait(), 3)).reason == "timeout"
+        assert not any(e["kind"] == "result" for e in list(one.events._queue))
         assert (await two.wait()).reason == "completed"
         assert (await (await engine.submit(QUERY, BUDGET)).wait()).reason == "completed"
+        assert engine.pid == pid
+        assert not engine.active
 
 
 async def test_startup_failure_and_shutdown_hung_process(fake_command):
@@ -111,3 +115,27 @@ async def test_engine_budget_allows_terminal_serialization_overhead(fake_command
         query = {**QUERY, "analyzeTurns": [0]}
         result = await (await engine.submit(query, {"maxVisits": 30, "maxTime": 0.05})).wait()
         assert result.reason == "completed"
+
+
+@pytest.mark.parametrize("turns", [[1], [0, 1]])
+async def test_time_limited_final_keeps_actual_visits_and_native_budget(fake_command, turns):
+    # A final inference can finish after maxTime; it must still be a normal result.
+    async with Engine([*fake_command, "--delay", "0.45", "--visits", "3"]) as engine:
+        written = []
+        original_write = engine._write
+
+        async def record_write(data):
+            written.append(data)
+            await original_write(data)
+
+        engine._write = record_write
+        budget = {"maxVisits": 64, "maxTime": 0.05}
+        handle = await engine.submit({**QUERY, "analyzeTurns": turns}, budget)
+        result = await asyncio.wait_for(handle.wait(), 3)
+        assert result.reason == "completed"
+        assert result.observed == {"visits": {str(turn): 3 for turn in turns}}
+        assert set(result.positions) == set(turns)
+        assert written[0]["overrideSettings"]["maxTime"] == budget["maxTime"]
+        assert written[0]["maxVisits"] == budget["maxVisits"]
+        assert not any(data.get("action") == "terminate" for data in written)
+        assert not engine.active

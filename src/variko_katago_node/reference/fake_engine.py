@@ -15,6 +15,7 @@ async def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--delay", type=float, default=0.06)
     parser.add_argument("--cancel-delay", type=float, default=0.02)
+    parser.add_argument("--visits", type=int)
     parser.add_argument("--spawn-child-exit")
     parser.add_argument("--models-json")
     parser.add_argument("--missing-human-turn", type=int)
@@ -115,7 +116,10 @@ async def main():
                 out["noResults"] = True
             else:
                 out.update(
-                    rootInfo={"visits": q["maxVisits"], "currentPlayer": "B"},
+                    rootInfo={
+                        "visits": q["maxVisits"] if args.visits is None else args.visits,
+                        "currentPlayer": "B",
+                    },
                     moveInfos=[{"move": "D4", "pv": ["D4"], "pvEdgeVisits": [1]}],
                 )
                 size = q["boardXSize"] * q["boardYSize"]

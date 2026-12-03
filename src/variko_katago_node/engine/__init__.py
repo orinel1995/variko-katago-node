@@ -295,9 +295,9 @@ class Engine:
         return handle
 
     async def _deadline(self, handle):
-        # The engine enforces maxTime itself. Allow a small non-compute allowance
-        # for scheduling/terminal serialization before declaring a stuck request.
-        overhead = max(0.05, min(0.25, handle.budget["maxTime"] * 0.1))
+        # KataGo checks maxTime between playouts. Allow a bounded final-inference
+        # and serialization grace without increasing the native search budget.
+        overhead = 2.0
         await asyncio.sleep(handle.budget["maxTime"] * len(handle.turns) + overhead)
         await handle.cancel("timeout")
 

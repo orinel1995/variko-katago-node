@@ -1,0 +1,19 @@
+{
+  "date": "2026-12-03",
+  "backend": "cpu",
+  "engine_version": "1.16.5",
+  "synthetic_positions": true,
+  "moves": [["B", "D4"]],
+  "rules": "chinese",
+  "komi": 7.5,
+  "profile": "rank_10k",
+  "conservativePass": true,
+  "budget": {"maxTime": 10, "maxVisits": 64},
+  "watchdog_grace_seconds": 2,
+  "results": [
+    {"board_size": 9, "reason": "completed", "wall_seconds": 10.25, "visits": 9, "human_policy": true},
+    {"board_size": 19, "reason": "completed", "wall_seconds": 10.609, "visits": 8, "human_policy": true}
+  ],
+  "active_queries_after_completion": 0,
+  "engine_closed": true
+}
