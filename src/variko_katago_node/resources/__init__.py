@@ -107,8 +107,11 @@ class Resources:
             "human_model": bool(self.human_profiles),
             "human_profiles": list(self.human_profiles),
             **({"bundle_id": self.bundle.id} if self.bundle else {}),
-            **({"score_perspective": "BLACK"} if self.engine
-               and getattr(self.engine, "score_perspective", None) == "BLACK" else {}),
+            **(
+                {"score_perspective": "BLACK"}
+                if self.engine and getattr(self.engine, "score_perspective", None) == "BLACK"
+                else {}
+            ),
             "model": self.policy.model,
             "max_turns": self.policy.max_concurrent,
         }

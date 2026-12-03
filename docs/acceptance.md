@@ -9,9 +9,12 @@ reject it. Model role hashes and deterministic bundle identity remain unchanged.
 
 Focused evidence: startup/resources/model-bundle/protocol/contract slice passed 89 tests;
 the subsequent startup/contract slice including request perspective-override denial passed 19 tests.
-Ruff passed on all changed Python sources/tests/generator. Generator check is required before
-the immutable contract import. Real CPU/GPU output comparison and consumer acceptance remain
-integration checks; these unit results do not claim device execution.
+Full default suite: **366 passed, 2 skipped** in396.61s. The skips require explicitly opted-in
+device/SSH prerequisites. Both generator checks, Ruff lint and format across97 Python files,
+and synthetic smoke passed (requested100 visits, accepted/observed30; completed, targeted cancel
+and neighbour completion). Source/wheel build and artifact boundary review passed:94 wheel
+entries and274 source entries. Real CPU/GPU output comparison and consumer acceptance remain
+integration checks; these synthetic results do not claim device execution.
 
 Status: node 0.2.0 local implementation; pairing/site/device gates distinguished below. Ledger ID: `NODE-E1`.
 Design: [NODE-A1](design.md). Plan: [NODE-P1](implementation-plan.md).
