@@ -5,6 +5,7 @@
     "manifest_version": 1,
     "restart": "new engine requires a fresh session and manifest selection before readmission",
     "schema": "bundle-manifest.schema.json",
+    "score_perspective": "BLACK is advertised only by a ready managed engine launched with a fixed reporting override; absence provides no perspective guarantee",
     "selector": "model remains the main RL slot; choose bundle from hello and pin to session"
   },
   "commands": {

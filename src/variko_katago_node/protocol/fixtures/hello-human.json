@@ -39,7 +39,8 @@
     "overrides": [
       "humanSLProfile",
       "conservativePass"
-    ]
+    ],
+    "score_perspective": "BLACK"
   },
   "engine": {
     "bundle": {

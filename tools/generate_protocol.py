@@ -278,6 +278,7 @@ def build():
             "baseline": {"const": "1.16.5"},
             "model": ident,
             "human_model": boolean,
+            "score_perspective": {"const": "BLACK"},
             "bundle_id": digest,
             "human_profiles": {**array({"enum": HUMAN_PROFILES}, 29), "uniqueItems": True},
             "overrides": array({"enum": list(overrides)}, 64),
@@ -311,6 +312,7 @@ def build():
         "selector": "model remains the main RL slot; choose bundle from hello and pin to session",
         "restart": "new engine requires a fresh session and manifest selection before readmission",
         "conservativePass": "optional request-scoped boolean; requires advertised operator override",
+        "score_perspective": "BLACK is advertised only by a ready managed engine launched with a fixed reporting override; absence provides no perspective guarantee",
     }
     for name, value in [("bundle-manifest", manifest), ("capabilities", capabilities)]:
         value.update({"$schema": schema["$schema"], "$id": f"urn:variko-katago-node:{name}:1"})
@@ -441,6 +443,7 @@ def main():
             "model": roles["rl"],
             "bundle_id": bundle_id,
             "human_model": True,
+            "score_perspective": "BLACK",
             "human_profiles": HUMAN_PROFILES,
             "overrides": ["humanSLProfile", "conservativePass"],
         },

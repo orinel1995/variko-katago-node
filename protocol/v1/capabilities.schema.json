@@ -129,6 +129,9 @@
       },
       "maxItems": 128,
       "type": "array"
+    },
+    "score_perspective": {
+      "const": "BLACK"
     }
   },
   "required": [

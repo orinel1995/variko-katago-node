@@ -1,5 +1,18 @@
 # Node acceptance and evidence
 
+## Explicit BLACK reporting qualification — 2026-12-03
+
+Managed engine launch forces `reportAnalysisWinratesAs=BLACK` after operator configuration.
+Only a ready configured process advertises `capabilities.score_perspective="BLACK"`.
+Legacy/unmanaged absence is intentionally not a guarantee; required consumer qualification must
+reject it. Model role hashes and deterministic bundle identity remain unchanged.
+
+Focused evidence: startup/resources/model-bundle/protocol/contract slice passed 89 tests;
+the subsequent startup/contract slice including request perspective-override denial passed 19 tests.
+Ruff passed on all changed Python sources/tests/generator. Generator check is required before
+the immutable contract import. Real CPU/GPU output comparison and consumer acceptance remain
+integration checks; these unit results do not claim device execution.
+
 Status: node 0.2.0 local implementation; pairing/site/device gates distinguished below. Ledger ID: `NODE-E1`.
 Design: [NODE-A1](design.md). Plan: [NODE-P1](implementation-plan.md).
 

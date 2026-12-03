@@ -10,6 +10,8 @@ from urllib.parse import urlsplit
 
 from variko_katago_node.resources import Policy
 
+BLACK_REPORTING_ARGS = ("-override-config", "reportAnalysisWinratesAs=BLACK")
+
 
 class ConfigError(ValueError):
     pass
@@ -46,6 +48,7 @@ class EngineConfig:
         ]
         if self.human_model:
             result += ["-human-model", self.human_model]
+        result.extend(BLACK_REPORTING_ARGS)
         return result
 
 

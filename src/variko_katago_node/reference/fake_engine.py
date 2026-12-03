@@ -19,6 +19,7 @@ async def main():
     parser.add_argument("--spawn-child-exit")
     parser.add_argument("--models-json")
     parser.add_argument("--missing-human-turn", type=int)
+    parser.add_argument("-override-config", choices=["reportAnalysisWinratesAs=BLACK"])
     for flag in [
         "duplicate",
         "error",

@@ -71,3 +71,26 @@ def test_manifest_roles_and_capabilities_cannot_contradict_themselves():
     )
     bad = {**hello["capabilities"], "human_model": False}
     assert not caps.is_valid(bad)
+
+
+@pytest.mark.parametrize("perspective", ["WHITE", "SIDETOMOVE", "black", None, True])
+def test_score_perspective_claim_has_only_one_defined_meaning(perspective):
+    caps = Draft202012Validator(
+        json.loads(Path("protocol/v1/capabilities.schema.json").read_text())
+    )
+    hello = json.loads(Path("protocol/v1/fixtures/hello-human.json").read_text())
+    assert caps.is_valid(hello["capabilities"])
+    assert not caps.is_valid({**hello["capabilities"], "score_perspective": perspective})
+    legacy = {key: value for key, value in hello["capabilities"].items()
+              if key != "score_perspective"}
+    assert caps.is_valid(legacy)
+
+
+@pytest.mark.parametrize("change", [
+    {"reportAnalysisWinratesAs": "WHITE"},
+    {"overrideSettings": {"reportAnalysisWinratesAs": "WHITE"}},
+])
+def test_request_cannot_change_managed_reporting_perspective(change):
+    with pytest.raises(ProtocolError):
+        validate_query(dict(moves=[], rules="chinese", komi=7.5,
+                            boardXSize=9, boardYSize=9, **change))

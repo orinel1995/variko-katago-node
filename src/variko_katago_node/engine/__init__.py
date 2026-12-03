@@ -10,7 +10,7 @@ import uuid
 from dataclasses import dataclass, field
 
 from variko_katago_node.bundle import BundleError
-from variko_katago_node.config import ConfigError
+from variko_katago_node.config import BLACK_REPORTING_ARGS, ConfigError
 from variko_katago_node.engine.outputs import result_error
 from variko_katago_node.engine.process import ProcessTree, kill_tree
 from variko_katago_node.protocol import MAX_MESSAGE_BYTES, validate_query
@@ -86,6 +86,8 @@ class Engine:
         self, command, *, startup_timeout=10, stop_timeout=2, configuration=None, resources=None
     ):
         self.command = list(command)
+        if configuration and tuple(self.command[-2:]) != BLACK_REPORTING_ARGS:
+            self.command.extend(BLACK_REPORTING_ARGS)
         self.startup_timeout = startup_timeout
         self.stop_timeout = stop_timeout
         self.process = None
@@ -104,6 +106,10 @@ class Engine:
         self._startup_action = "spawn"
         self._startup_hint = None
         self._startup_tail = b""
+
+    @property
+    def score_perspective(self):
+        return "BLACK" if self.ready and self.configuration else None
 
     @property
     def identity(self):

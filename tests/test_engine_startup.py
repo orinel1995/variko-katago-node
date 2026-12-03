@@ -22,6 +22,31 @@ def test_engine_command_uses_extract_and_run_only_for_appimage(tmp_path, appimag
     assert command[command.index("-model") + 1] == "model.bin.gz"
 
 
+def test_managed_command_forces_black_after_operator_configuration(tmp_path):
+    config_path = tmp_path / "analysis.cfg"
+    config_path.write_text("reportAnalysisWinratesAs = WHITE\n")
+    config = EngineConfig("katago", str(config_path), "model.bin.gz", "a" * 64)
+    assert config.command()[-2:] == ["-override-config", "reportAnalysisWinratesAs=BLACK"]
+
+
+async def test_only_ready_managed_engine_advertises_black_reporting(bundle_configured):
+    engine, resources, _ = bundle_configured(human=False)
+    assert "score_perspective" not in resources.capabilities
+    async with engine:
+        assert engine.command[-2:] == ["-override-config", "reportAnalysisWinratesAs=BLACK"]
+        assert resources.capabilities["score_perspective"] == "BLACK"
+    assert "score_perspective" not in resources.capabilities
+
+
+async def test_unmanaged_ready_engine_does_not_claim_black_reporting(fake_command):
+    from variko_katago_node.resources import Policy, Resources
+
+    resources = Resources(Policy())
+    async with Engine(fake_command) as engine:
+        resources.bind_engine(engine)
+        assert "score_perspective" not in resources.capabilities
+
+
 async def test_startup_failure_classifies_fuse_without_logging_stderr():
     engine = Engine(
         [

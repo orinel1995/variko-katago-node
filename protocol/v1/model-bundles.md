@@ -57,9 +57,16 @@ not raw humanPolicy; the consumer filters and verifies legality before sampling.
 Missing/malformed required output, noResults, warning or engine error cannot become a successful
 HumanSL result. Pure profile+policy requests retain RL search semantics. Explicitly permitted
 HumanSL search/blending overrides remain unchanged and must be retained in consumer provenance.
-Perspective is the existing local engine configuration, normally BLACK; it never follows account
-or user role. Match rules, turn authority, move selection, pass/resign, clocks and scoring are
-entirely consumer-owned.
+Managed engines are launched with a final `-override-config reportAnalysisWinratesAs=BLACK`,
+overriding an operator config that specifies WHITE or SIDETOMOVE. Once the configured engine is
+ready, `capabilities.score_perspective="BLACK"` guarantees BLACK reporting for score, winrate
+and ownership for that process/session. Request overrides cannot change the reporting setting.
+An unconfigured synthetic bridge or a legacy hello without this capability provides no perspective
+guarantee. Consumers needing BLACK must reject it for execution; do not infer perspective from
+currentPlayer, user role, model digest or an old handoff. Engine replacement invalidates the
+capability with its session, and readmission checks it again. This additive optional hello claim
+does not change compute 1.0.0 envelopes or bundle hashes.
+Match rules, turn authority, move selection, pass/resign, clocks and scoring are consumer-owned.
 
 conservativePass is an optional boolean semantic override. Permission is opt-in through
 `resources.overrides`; when absent nothing is injected and global analysis configuration is
