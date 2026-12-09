@@ -15,7 +15,7 @@
     "fixtures/cancelling.json": "b2106eaa7eb175d709cfe089693def4b9340b8e90c56bdd61f8de734e1d59487",
     "fixtures/error.json": "b93bc988ab1116d5e4071fd060926c2246951e129547bc4e867ff3bc678d0f6b",
     "fixtures/heartbeat.json": "2fdbc388d4cfb60b6fefa368670e64b5998da1db25d8b0b6ec44eabae405e4f6",
-    "fixtures/hello-human.json": "58cf3ca017ff625777bf4515ebc2706567059951f4b58bb2c1deeea3d12aceb1",
+    "fixtures/hello-human.json": "0429cbb4f361eaca0964303e3e9d12ff816a52cef4314f8168ba2f78fedf8504",
     "fixtures/hello.json": "bd87d9a4f9ad4ffec5e4bd418a9586046b7770158bf73895d2246c7ba329bc2a",
     "fixtures/progress.json": "86bdefa106065d95bc4a21e4e74bf5bcea6db4668df66dd226652f98190c8074",
     "fixtures/reconcile.json": "18ea50d83f3be2dabd5ddb2c6eac423a5909e2b9593facbc24da4c17226de84a",
@@ -27,6 +27,6 @@
     "fixtures/terminated.json": "5e5628cf3b647e7444a3c35694c9e2e445522a25db5590859c1877afd9af896d",
     "fixtures/warning.json": "68bd95cbee9c4c2395cd8b8ced82a71d03551321b1512e25eb53ba75c017a69f",
     "fixtures/welcome.json": "f65aa1e03450679df628bc770c2394dbe11d36a6413f8ac38518c2e0ed28108a",
-    "schema.json": "6c0ef0be3ffc22a959698ea267c26dd309f42d726f29ebf69d12905fbe32b2f2"
+    "schema.json": "7a7cf8712604ec6fb3e1a2eae82befd146fc3bdcb2ab74a3e0b77c1c0321aad7"
   }
 }

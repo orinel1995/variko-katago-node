@@ -63,6 +63,8 @@ def serialize(config, suffix):
             continue
         lines.append(f"[{section}]")
         for key, value in values.items():
+            if value is None:
+                continue  # TOML has no null scalar; omit optional declarations.
             # Our settings contain only scalar values and scalar lists; JSON string escaping
             # is compatible with TOML basic strings for validated configuration values.
             lines.append(f"{key} = {json.dumps(value, ensure_ascii=False)}")

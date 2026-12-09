@@ -116,6 +116,13 @@ class Engine:
         return {
             **copy.deepcopy(self._identity),
             **({"bundle": self.bundle.manifest()} if self.bundle and self.ready else {}),
+            **(
+                {
+                    "declared_positions_per_second": self.configuration.engine.declared_positions_per_second
+                }
+                if self.ready and self.configuration and self.configuration.engine
+                else {}
+            ),
         }
 
     def replacement(self):

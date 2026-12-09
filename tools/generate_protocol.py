@@ -133,7 +133,19 @@ def build():
     attempt = {"request_id": ident, "attempt_id": ident}
     specs = {
         "hello": (
-            {"node_id": ident, "capabilities": opaque, "engine": opaque},
+            {
+                "node_id": ident,
+                "capabilities": opaque,
+                "engine": {
+                    **opaque,
+                    "properties": {
+                        "declared_positions_per_second": {
+                            "type": ["number", "null"],
+                            "exclusiveMinimum": 0,
+                        }
+                    },
+                },
+            },
             ["node_id", "capabilities", "engine"],
         ),
         "welcome": (
@@ -427,6 +439,7 @@ def main():
         "node_id": "synthetic-node",
         "engine": {
             "version": "1.16.5",
+            "declared_positions_per_second": 1200,
             "bundle": manifest,
             "models": [
                 {

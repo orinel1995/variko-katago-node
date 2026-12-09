@@ -91,6 +91,7 @@
         }
       ]
     },
+    "declared_positions_per_second": 1200,
     "models": [
       {
         "internalName": "SYNTHETIC-rl",

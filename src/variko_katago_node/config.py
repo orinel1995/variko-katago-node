@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import math
 import os
 import tomllib
 from dataclasses import asdict, dataclass
@@ -26,6 +27,7 @@ class EngineConfig:
     backend: str = "cpu"
     human_model: str = ""
     human_model_sha256: str = ""
+    declared_positions_per_second: float | None = None
 
     def command(self):
         result = [self.executable]
@@ -120,6 +122,14 @@ def from_dict(data):
         _keys(data["engine"], EngineConfig.__dataclass_fields__)
         try:
             engine = EngineConfig(**data["engine"])
+            speed = engine.declared_positions_per_second
+            if speed is not None:
+                try:
+                    valid_speed = type(speed) in (int, float) and speed > 0 and math.isfinite(speed)
+                except OverflowError:
+                    valid_speed = False
+                if not valid_speed:
+                    raise ConfigError("invalid_declared_positions_per_second")
             if engine.backend not in {"cpu", "cuda"}:
                 raise ConfigError("unsupported_backend")
             for path in [engine.executable, engine.config, engine.model, engine.human_model]:

@@ -321,6 +321,15 @@
           "type": "object"
         },
         "engine": {
+          "properties": {
+            "declared_positions_per_second": {
+              "exclusiveMinimum": 0,
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
           "type": "object"
         },
         "extensions": {

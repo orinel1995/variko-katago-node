@@ -1,5 +1,15 @@
 # Node acceptance and evidence
 
+## Declared model-position speed — 2026-12-10
+
+`[engine].declared_positions_per_second` is optional, nullable and finite positive. It counts
+one evaluation of one board position by the configured model bundle, as an operator declaration;
+it is never measured visits/s, move latency, throughput or an availability claim. A ready engine
+includes it in hello; replacement sessions carry their own declaration. Legacy hellos omit it.
+The protocol fixture `hello-human.json` demonstrates 1200; `hello.json` demonstrates legacy absence.
+Focused config/protocol tests and an actual loopback WebSocket connection of the synthetic engine
+prove transmission. No GPU/real-model or production rollout is claimed for this metadata change.
+
 ## Explicit BLACK reporting qualification — 2026-12-03
 
 Managed engine launch forces `reportAnalysisWinratesAs=BLACK` after operator configuration.
