@@ -1,7 +1,8 @@
 import asyncio
+from types import SimpleNamespace
 
-from variko_katago_node.agent import Agent, Backoff
-from variko_katago_node.engine import Engine
+from variko_katago_node.agent import Agent, Attempt, Backoff, Session
+from variko_katago_node.engine import Engine, Outcome, Query
 from variko_katago_node.protocol import decode, encode, envelope
 from variko_katago_node.resources import Policy, Resources
 
@@ -81,6 +82,56 @@ async def until(predicate):
     async with asyncio.timeout(3):
         while not predicate():
             await asyncio.sleep(0.005)
+
+
+async def test_completed_attempt_announces_the_released_slot_before_heartbeat():
+    reading = asyncio.Event()
+
+    class ObservedQueue(asyncio.Queue):
+        async def get(self):
+            reading.set()
+            return await super().get()
+
+    budget = {"maxVisits": 40, "maxTime": 2}
+    handle = Query(
+        None,
+        "engine-query",
+        {0},
+        budget,
+        asyncio.get_running_loop().create_future(),
+        events=ObservedQueue(),
+    )
+
+    async def submit(*args, **kwargs):
+        return handle
+
+    engine = SimpleNamespace(ready=True, submit=submit)
+    resources = Resources(Policy(max_concurrent=1))
+    agent = Agent(engine, resources)
+    transport = MemoryTransport()
+    session = agent.current = Session(agent, transport)
+    session.negotiated = True
+    permit = resources.reserve_startup({}, budget, required_outputs=())
+    await resources.execute(engine, permit)
+    attempt = Attempt("request", "attempt", permit, handle, agent.clock() + 30)
+    session.attempts[(attempt.request_id, attempt.attempt_id)] = attempt
+    forwarding = asyncio.create_task(session.forward(attempt, ()))
+    async with asyncio.timeout(3):
+        await reading.wait()
+        assert resources.available == 0
+        handle.emit(
+            "result", {"turnNumber": 0, "isDuringSearch": False, "rootInfo": {"visits": 40}}
+        )
+        handle.done.set_result(Outcome("completed", {}, {"visits": {"0": 40}}, 1))
+        await forwarding
+
+    assert [message["type"] for message in transport.messages] == [
+        "result",
+        "terminated",
+        "availability",
+    ]
+    assert transport.messages[-1]["slots"] == resources.available == 1
+    assert resources.used == 0 and not resources.handles
 
 
 async def test_readiness_accept_reject_and_replay(fake_command):

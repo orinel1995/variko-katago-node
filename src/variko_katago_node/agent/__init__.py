@@ -234,6 +234,8 @@ class Session:
                             continue
                     await self.emit(attempt, kind, data=data)
             outcome = await handle.wait()
+            # The Future's resource callback may still be queued on the event loop.
+            attempt.permit.release()
             await self.emit(
                 attempt,
                 "terminated",

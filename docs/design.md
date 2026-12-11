@@ -93,6 +93,8 @@ of `terminate` is not sufficient to release the execution permit: the bridge wai
 request's terminal output or confirms engine failure/termination. Cancelling one request must
 preserve other requests in a healthy shared engine. An engine-wide restart is failure recovery,
 not the normal implementation of request cancellation or timeout.
+Once the engine confirms a terminal outcome, the agent releases the permit before sending the
+terminal event and updated availability. This lets the coordinator reuse the slot between heartbeats.
 
 The coordinator controls supersession and request authority. The node enforces its assigned lease
 and cancels orphaned work. A network partition cannot guarantee instantaneous physical termination;
