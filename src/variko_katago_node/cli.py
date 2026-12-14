@@ -56,7 +56,7 @@ async def run_agent(config, control=None):
         ),
     )
     agent = Agent(
-        Engine(config.engine.command(), configuration=config),
+        Engine(config.engine.command(), configuration=config, measure_speed_on_start=True),
         owner,
         node_id=config.node_id,
         diagnostics=diagnostics,

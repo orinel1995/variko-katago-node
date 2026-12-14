@@ -296,6 +296,11 @@ variko-katago-node doctor --json --config local/node.toml
 
 Normal `run` never prompts. Without configuration it exits with the setup command; redirected
 stdin never opens the wizard. Local-only mode uses `check`; persistent `run` needs enrollment.
+During `run` a configured `engine.declared_positions_per_second` is used as entered. When it
+is unset, a short probe on the warmed engine estimates the rate of distinct one-visit positions.
+The probe has a six-second sample deadline and normally runs once per engine process. The result
+travels in the node's next hello and is kept in memory. It does not update the config or trigger
+full performance tuning. If the healthy engine cannot complete enough samples, speed stays unknown.
 Control writes a local mailbox consumed by the running agent, not a terminal engine ACK. Pause
 stops admission and targets active queries; permits remain held until physical completion.
 Ctrl+C and service stop use the same cleanup path. Control files and configuration belong in a

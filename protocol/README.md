@@ -14,12 +14,13 @@ profile. Coordinates and complete rules legality are ultimately checked by the e
 cannot silently substitute a different ruleset.
 
 The optional `engine.declared_positions_per_second` hello metadata is a positive finite number
-or null, configured as `[engine].declared_positions_per_second`. Missing/null means no declared
-speed. A position is one model evaluation of one board position; the declaration describes the
-configured engine/model bundle, not search visits per second, completed moves or measured request
-throughput. It is an operator estimate, never an execution-readiness or authorization claim.
-Only a ready configured engine advertises it. A new session replaces the prior declaration;
-consumers must qualify the current model/profile and separately check connection availability.
+or null. An explicit `[engine].declared_positions_per_second` takes precedence. Otherwise `run`
+may supply its own estimate from two or three distinct one-visit evaluations on the current warm engine
+after a discarded warm-up. It includes local request round-trip time and describes the configured
+bundle's approximate root-position rate. Missing/null means no usable estimate. Search visits,
+game move latency, execution readiness and authorization have separate semantics.
+Only a ready configured engine advertises this estimate. A new session replaces the prior value.
+Consumers must qualify the current model/profile and separately check connection availability.
 Existing 1.0.0 hellos without this metadata remain valid.
 
 The node creates a fresh random session on each authenticated outbound connection. The coordinator

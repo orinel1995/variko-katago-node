@@ -13,6 +13,7 @@ from variko_katago_node.bundle import BundleError
 from variko_katago_node.config import BLACK_REPORTING_ARGS, ConfigError
 from variko_katago_node.engine.outputs import result_error
 from variko_katago_node.engine.process import ProcessTree, kill_tree
+from variko_katago_node.engine.startup_speed import estimate_startup_speed
 from variko_katago_node.protocol import MAX_MESSAGE_BYTES, validate_query
 
 
@@ -83,7 +84,14 @@ class Query:
 
 class Engine:
     def __init__(
-        self, command, *, startup_timeout=10, stop_timeout=2, configuration=None, resources=None
+        self,
+        command,
+        *,
+        startup_timeout=10,
+        stop_timeout=2,
+        configuration=None,
+        resources=None,
+        measure_speed_on_start=False,
     ):
         self.command = list(command)
         if configuration and tuple(self.command[-2:]) != BLACK_REPORTING_ARGS:
@@ -98,6 +106,8 @@ class Engine:
         self._identity = {}
         self.bundle = None
         self.configuration, self.resources = configuration, resources
+        self.measure_speed_on_start = measure_speed_on_start
+        self._estimated_speed = None
         self.ready = False
         self.closing = False
         self._write_lock = asyncio.Lock()
@@ -119,6 +129,7 @@ class Engine:
             **(
                 {
                     "declared_positions_per_second": self.configuration.engine.declared_positions_per_second
+                    or self._estimated_speed
                 }
                 if self.ready and self.configuration and self.configuration.engine
                 else {}
@@ -132,6 +143,7 @@ class Engine:
             stop_timeout=self.stop_timeout,
             configuration=self.configuration,
             resources=self.resources,
+            measure_speed_on_start=self.measure_speed_on_start,
         )
 
     @property
@@ -229,6 +241,14 @@ class Engine:
                 await asyncio.to_thread(verify_engine_files, self.configuration)
                 self.bundle = candidate
                 self.resources.bind_engine(self)
+                if (
+                    self.measure_speed_on_start
+                    and self.configuration.engine.declared_positions_per_second is None
+                ):
+                    self._startup_action = "position_speed_probe"
+                    self._estimated_speed = await estimate_startup_speed(self)
+                    if self._failure or self.process.returncode is not None:
+                        raise EngineError("engine_lost")
             self.ready = True
         except (OSError, ValueError, EngineError, TimeoutError, asyncio.CancelledError) as exc:
             await self.close()

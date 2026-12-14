@@ -1,5 +1,26 @@
 # Node acceptance and evidence
 
+## Startup speed estimate
+
+Status: verified locally. `run` uses the warm engine and the existing startup permit to estimate
+the rate of one-visit evaluations on distinct synthetic 19×19 positions. Discard the first
+position as warm-up. Measure the next two or three after model qualification and before hello.
+The probe has a six-second sample deadline and uses the existing cancellation drain.
+An explicit configured speed takes priority. A healthy engine remains available when the
+sample is incomplete. Startup failure keeps the ordinary engine recovery path.
+
+| Criterion | Owner | Verification |
+| --- | --- | --- |
+| A1 | Engine owns a bounded estimate for its current process | PASS. Synthetic pipes, distinct one-visit positions, timed cancellation, permit release and replacement startup |
+| A2 | Connect with the existing numeric field | PASS. Synthetic WebSocket hello and a real local CPU + HumanSL run. The dev coordinator returned 0.8688 positions/s through the lobby directory for both active bindings. |
+| A3 | Preserve manual and diagnostic behavior | PASS. Configured declaration takes priority. Calibration and ordinary diagnostics keep their existing behavior. |
+
+Focused engine, speed and calibration tests passed 37 cases. The default suite passed 392 with
+two skips. Protocol generation, Ruff, synthetic smoke, sdist and wheel checks passed. The real
+CPU probe showed about 1.2 seconds per measured position on this setup. A three-second sample
+deadline was too short, so the final run uses six seconds. The configured speed remained unset.
+This estimate is for the local sequential probe. GPU and hosted runtime measurements remain open.
+
 ## Declared model-position speed — 2026-12-10
 
 `[engine].declared_positions_per_second` is optional, nullable and finite positive. It counts

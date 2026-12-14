@@ -171,7 +171,7 @@ async def run_bindings(config, config_path, stop):
 
     async with BindingService(
         store,
-        Engine(config.engine.command(), configuration=config),
+        Engine(config.engine.command(), configuration=config, measure_speed_on_start=True),
         Resources(config.policy),
         tunnels=Tunnels(
             directory / "ssh",
